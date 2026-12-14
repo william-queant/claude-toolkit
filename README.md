@@ -1,5 +1,23 @@
 # claude-toolkit
 
+[![npm](https://img.shields.io/npm/v/claude-toolkit?logo=npm&logoColor=white&color=CB3837)](https://www.npmjs.com/package/claude-toolkit)
+[![CI](https://img.shields.io/github/actions/workflow/status/william-queant/claude-toolkit/ci.yml?branch=main&logo=githubactions&logoColor=white&label=CI)](https://github.com/william-queant/claude-toolkit/actions/workflows/ci.yml)
+[![Claude Code](https://img.shields.io/badge/Claude_Code-config-D97757?logo=claude&logoColor=white)](https://docs.anthropic.com/en/docs/claude-code)
+[![Bun](https://img.shields.io/badge/Bun-runtime-000000?logo=bun&logoColor=white)](https://bun.sh)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+[![SolidJS](https://img.shields.io/badge/SolidJS-2C4F7C?logo=solid&logoColor=white)](#available-stacks)
+[![Vite + Vitest](https://img.shields.io/badge/Vite_%2B_Vitest-9135FF?logo=vite&logoColor=white)](#available-stacks)
+[![vanilla-extract](https://img.shields.io/badge/vanilla--extract-DB2777)](#available-stacks)
+[![Rust WASM](https://img.shields.io/badge/Rust_WASM-654FF0?logo=webassembly&logoColor=white)](#available-stacks)
+[![Protobuf](https://img.shields.io/badge/Protobuf-4285F4)](#available-stacks)
+[![Cloudflare](https://img.shields.io/badge/Cloudflare_D1_%2F_KV-F38020?logo=cloudflare&logoColor=white)](#available-stacks)
+[![typesafe-i18n](https://img.shields.io/badge/typesafe--i18n-26A69A)](#available-stacks)
+[![Playwright](https://img.shields.io/badge/Playwright-2EAD33)](#available-stacks)
+[![Storybook](https://img.shields.io/badge/Storybook-FF4785?logo=storybook&logoColor=white)](#available-stacks)
+[![Capacitor](https://img.shields.io/badge/Capacitor-119EFF?logo=capacitor&logoColor=white)](#available-stacks)
+[![ESNext](https://img.shields.io/badge/ESNext-F7DF1E?logo=javascript&logoColor=black)](#available-stacks)
+
 **claude-toolkit is a toolbox that Claude Code picks up and uses on its own — no prompting required, saving tokens and ensuring consistent behavior across your team.**
 
 The toolkit auto-detects your tech stacks (SolidJS, Vite, Playwright, Cloudflare, etc.) and generates a `.claude/` directory that Claude Code automatically loads. Instead of every team member re-explaining project conventions, tooling, and patterns each session (burning tokens every time), Claude already knows — the knowledge is baked into the generated config. As your project evolves, the toolkit detects stack drift and suggests config updates to stay in sync.

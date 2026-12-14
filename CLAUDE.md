@@ -116,7 +116,7 @@ bunx claude-toolkit refresh      # Regenerate only if the toolkit version change
    - Create `stacks/your-stack/` with `stack.json` and `skills/` (and `agents/` if the stack needs one)
    - Add the stack name to `src/types.ts` (`StackName` type)
    - Create a stack detector in `src/detect.ts` (check for a marker file or dependency)
-   - Document in README.md and `docs/stacks/`
+   - Document in README.md (the Available Stacks table and the stack badge row at the top) and `docs/stacks/`
 
 2. **Modifying core skills or hooks**:
    - Edit files in `core/skills/`, `core/hooks/`, `core/commands/`, or `core/agents/`
