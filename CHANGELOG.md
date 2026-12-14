@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.2 (2026-12-14)
+
+Documentation and dev tools only: nothing changes in the generated `.claude/`.
+
+- docs: README shows the npm version, CI status, Claude Code, Bun and licence badges, then one badge per supported stack linking to Available Stacks.
+- build(deps): Biome 2.6.11, `@types/bun` 1.4.5 and lint-staged 17.7.0. The scaffolded `biome.json` template points at the 2.6.11 schema; it keeps `"recommended": true` (deprecated in 2.6.11 in favour of `"preset"`), because Biome before 2.5 rejects `preset`.
+
 ## 0.18.1 (2026-11-07)
 
 The edit hooks now check for their tool the way the package manager will look for it. Reported against `testRunner: "bun run --cwd apps/web vitest run"`: the guard read `apps/web` (the value of `--cwd`) as the tool, found nothing by that name and skipped the hook, silently and on every edit. Under `bash` (macOS, Windows Git Bash, Fedora) that was the whole story; under `dash` (Debian, Ubuntu, GitHub's `ubuntu-latest`) the same config happened to run, because `command -v apps/web` accepts any existing directory. This is not a regression from 0.17: those hooks tested a variable Claude Code never sets and never ran.
