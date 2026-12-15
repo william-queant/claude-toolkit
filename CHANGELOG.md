@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.11 (2026-12-15)
+
+- fix(vite): make the vi.fn, vi.mock and vi.spyOn content patterns valid regexes
+
 ## 0.22.10 (2026-12-15)
 
 - fix(generator): scaffold a biome.json Biome accepts without a .gitignore

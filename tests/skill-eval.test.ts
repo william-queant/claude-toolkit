@@ -419,6 +419,37 @@ describe("path rules fire from a prompt (generated cloudflare rules)", () => {
 	});
 });
 
+describe("content patterns fire from a code snippet (generated vite rules)", () => {
+	let dir = "";
+	beforeAll(async () => {
+		dir = await mkdtemp(join(tmpdir(), "ct-skill-eval-vite-"));
+		await generate(
+			dir,
+			{ stacks: ["vite"], packageManager: "bun" },
+			{ quiet: true, scaffold: false },
+		);
+	});
+	afterAll(async () => {
+		await rm(dir, { recursive: true, force: true });
+	});
+
+	test('vi.mock("./x") is a code pattern for ct-vite-vitest-patterns', () => {
+		const rules = JSON.parse(
+			readFileSync(join(dir, ".claude", "hooks", "skill-rules.json"), "utf8"),
+		);
+		const prompt = 'vi.mock("./x")';
+		const match = evaluateSkill(
+			"ct-vite-vitest-patterns",
+			rules.skills["ct-vite-vitest-patterns"],
+			prompt,
+			prompt.toLowerCase(),
+			extractFilePaths(prompt),
+			rules,
+		);
+		expect(match.reasons).toContain("code pattern detected");
+	});
+});
+
 describe("directory mappings with glob keys", () => {
 	test("the vite mapping fires for a nested test file in a prompt", () => {
 		const { defaultMappings } = JSON.parse(
@@ -448,25 +479,43 @@ describe("pattern gaps are bounded", () => {
 		expect(matchesPattern(dots, "a[\\].]*b")).toBe(true);
 	});
 
+	const { boundGaps, compileGlob } = engine;
+	const root = fileURLToPath(new URL("..", import.meta.url));
+	type Rule = { triggers?: Record<string, string[]>; excludePatterns?: string[] };
+	const packs = readdirSync(join(root, "stacks")).map((stack) =>
+		JSON.parse(readFileSync(join(root, "stacks", stack, "stack.json"), "utf8")),
+	);
+	const shippedRules: Rule[] = [
+		JSON.parse(readFileSync(join(root, "templates", "skill-rules.base.json"), "utf8")).skills,
+		...packs.map((pack) => pack.skillRules),
+	].flatMap((skills) => Object.values(skills));
+	const patterns = shippedRules.flatMap((rule) => [
+		...["keywordPatterns", "intentPatterns", "contentPatterns"].flatMap(
+			(kind) => rule.triggers?.[kind] ?? [],
+		),
+		...(rule.excludePatterns ?? []),
+	]);
+	const globs = [
+		...shippedRules.flatMap((rule) => rule.triggers?.pathPatterns ?? []),
+		...packs.flatMap((pack) =>
+			Object.keys(pack.defaultMappings).filter((key) => key.includes("*")),
+		),
+	];
+	const compiles = (source: string) => {
+		try {
+			return Boolean(new RegExp(source, "i"));
+		} catch {
+			return false;
+		}
+	};
+
+	test("every shipped pattern compiles, before and after the gap rewrite", () => {
+		expect(patterns.length).toBeGreaterThan(100);
+		expect(patterns.filter((p) => !compiles(p) || !compiles(boundGaps(p)))).toEqual([]);
+		expect(globs.filter((glob) => compileGlob(glob) === null)).toEqual([]);
+	});
+
 	test("no shipped regex rule keeps an unbounded gap once rewritten", () => {
-		const { boundGaps } = engine;
-		const root = fileURLToPath(new URL("..", import.meta.url));
-		type Rule = { triggers?: Record<string, string[]>; excludePatterns?: string[] };
-		const sets: Record<string, Rule>[] = [
-			JSON.parse(readFileSync(join(root, "templates", "skill-rules.base.json"), "utf8")).skills,
-			...readdirSync(join(root, "stacks")).map(
-				(stack) =>
-					JSON.parse(readFileSync(join(root, "stacks", stack, "stack.json"), "utf8")).skillRules,
-			),
-		];
-		const patterns = sets.flatMap((skills) =>
-			Object.values(skills).flatMap((rule) => [
-				...["keywordPatterns", "intentPatterns", "contentPatterns"].flatMap(
-					(kind) => rule.triggers?.[kind] ?? [],
-				),
-				...(rule.excludePatterns ?? []),
-			]),
-		);
 		const unbounded = (pattern: string) => {
 			let inClass = false;
 			for (let i = 0; i < pattern.length; i++) {
@@ -478,23 +527,9 @@ describe("pattern gaps are bounded", () => {
 			}
 			return false;
 		};
-		const compiles = (source: string) => {
-			try {
-				return Boolean(new RegExp(source, "i"));
-			} catch {
-				return false;
-			}
-		};
 
 		expect(patterns.filter(unbounded).length).toBeGreaterThan(40);
-		for (const pattern of patterns) {
-			const rewritten = boundGaps(pattern);
-			expect([pattern, unbounded(rewritten), compiles(rewritten)]).toEqual([
-				pattern,
-				false,
-				compiles(pattern),
-			]);
-		}
+		expect(patterns.filter((p) => unbounded(boundGaps(p)))).toEqual([]);
 	});
 });
 
