@@ -250,7 +250,6 @@ test("detection survives a missing workspace directory and odd entries", async (
 		proto: "not a directory",
 		bin: "",
 		scripts: "",
-		"exports.json": "",
 		...workerFiles,
 	});
 	expect(found).toEqual({

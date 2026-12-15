@@ -178,7 +178,8 @@ function findFile(ctx: DetectContext, name: string): string | null {
 /** First file under `cwd` matching `pattern`, or null when there is none or `cwd` cannot be read. */
 function firstMatch(pattern: string, cwd: string): string | null {
 	try {
-		for (const match of new Bun.Glob(pattern).scanSync({ cwd, onlyFiles: true })) return match;
+		for (const match of new Bun.Glob(pattern).scanSync({ cwd, onlyFiles: true }))
+			return match.replace(/\\/g, "/");
 		return null;
 	} catch {
 		return null;
