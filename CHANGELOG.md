@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.10 (2026-12-15)
+
+- fix(generator): scaffold a biome.json Biome accepts without a .gitignore
+
 ## 0.22.9 (2026-12-15)
 
 - perf(skill-eval): bound the gap a .* pattern can span

@@ -1,4 +1,4 @@
-import { copyFile as fsCopyFile, readdir, readFile } from "node:fs/promises";
+import { copyFile as fsCopyFile, readdir, readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tsconfigTextTargetsEsnext } from "./detect.js";
 import {
@@ -335,6 +335,22 @@ export async function willScaffoldEsnextTsconfig(projectDir: string): Promise<bo
 	return tsconfigTextTargetsEsnext(template);
 }
 
+/** Files Biome reads for `vcs.useIgnoreFile`; when none is a non-empty file it stops with a configuration error. */
+const BIOME_IGNORE_FILES = [".gitignore", ".ignore", join(".git", "info", "exclude")];
+const USE_IGNORE_FILE = '"useIgnoreFile": true';
+
+async function hasBiomeIgnoreFile(projectDir: string): Promise<boolean> {
+	const sizes = await Promise.all(
+		BIOME_IGNORE_FILES.map((file) =>
+			stat(join(projectDir, file)).then(
+				(s) => (s.isFile() ? s.size : 0),
+				() => 0,
+			),
+		),
+	);
+	return sizes.some((size) => size > 0);
+}
+
 /** Scaffold base config files (biome.json, tsconfig.json) into the project */
 async function scaffoldConfigs(
 	projectDir: string,
@@ -353,6 +369,10 @@ async function scaffoldConfigs(
 		const destPath = join(projectDir, dest);
 		if (exists(destPath)) {
 			if (!quiet) console.log(`  Skipped ${dest} (already exists)`);
+		} else if (dest === "biome.json" && !(await hasBiomeIgnoreFile(projectDir))) {
+			const text = await readFile(join(configsDir, src), "utf-8");
+			await writeFileEnsureDir(destPath, text.replace(USE_IGNORE_FILE, '"useIgnoreFile": false'));
+			if (!quiet) console.log(`  Scaffolded ${dest} (vcs.useIgnoreFile off: no .gitignore yet)`);
 		} else {
 			await fsCopyFile(join(configsDir, src), destPath);
 			if (!quiet) console.log(`  Scaffolded ${dest}`);
