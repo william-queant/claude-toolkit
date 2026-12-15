@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.5 (2026-12-15)
+
+- fix(skill-eval): see directory-only paths, ignore URLs and keep the quoted-path scan linear
+
 ## 0.20.4 (2026-12-15)
 
 - fix(skill-eval): recognise .jsonc, .sql, .html and .mjs/.cjs/.mts/.cts paths in prompts
