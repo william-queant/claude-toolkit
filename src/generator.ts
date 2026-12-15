@@ -36,7 +36,7 @@ async function resolveConfig(config: ClaudeToolkitConfig): Promise<ResolvedConfi
 	// Fail before anything is written when a branch name is unsafe to quote into a hook.
 	assertValidBranchNames(config.git?.protectedBranches ?? DEFAULT_PROTECTED_BRANCHES);
 
-	const stacks: StackPack[] = [];
+	const stacks: ResolvedConfig["stacks"] = [];
 	const allMappings: Record<string, string> = {};
 
 	// Load stack packs
@@ -45,7 +45,7 @@ async function resolveConfig(config: ClaudeToolkitConfig): Promise<ResolvedConfi
 		const stackJsonPath = join(stackDir, "stack.json");
 		if (exists(stackJsonPath)) {
 			const pack = await readJson<StackPack>(stackJsonPath);
-			stacks.push(pack);
+			stacks.push({ ...pack, id: stackName });
 			Object.assign(allMappings, pack.defaultMappings);
 		}
 	}
@@ -380,7 +380,9 @@ async function generateSkillsReadme(claudeDir: string, resolved: ResolvedConfig)
 	content += "|-------|-------|-------------|\n";
 
 	for (const stack of resolved.stacks) {
-		content += `| ${stack.name} | ${stack.name} | ${stack.description} |\n`;
+		for (const [skill, { description }] of Object.entries(stack.skillRules ?? {})) {
+			content += `| ${skill} | ${stack.id} | ${description} |\n`;
+		}
 	}
 
 	content += "\n---\n\n*Generated from claude-toolkit.config.ts*\n";

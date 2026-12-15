@@ -124,3 +124,12 @@ describe("ct-cloudflare-d1-kv", () => {
 		expect(await suggested(prompt)).not.toContain("ct-cloudflare-d1-kv");
 	});
 });
+
+test("the skills index lists each cloudflare skill with its own description", async () => {
+	const readme = await readFile(join(skillsDir(), "README.md"), "utf8");
+	const { skills } = await rules();
+	for (const name of ["ct-cloudflare-workers", "ct-cloudflare-d1-kv"]) {
+		expect(readme).toContain(`| ${name} | cloudflare | ${skills[name].description} |`);
+	}
+	expect(readme).not.toContain("| ct-cloudflare-d1-kv | ct-cloudflare-d1-kv |");
+});

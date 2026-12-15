@@ -88,6 +88,8 @@ export interface StackPack {
 	defaultMappings: Record<string, string>;
 	fileExtensions: string[];
 	hookOverrides?: Partial<HookConfig>;
+	/** Skill-eval rules keyed by skill name, one per skill the stack ships */
+	skillRules?: Record<string, { description: string }>;
 }
 
 /** Resolved configuration after merging core + stacks + project config */
@@ -96,5 +98,6 @@ export interface ResolvedConfig {
 	skills: string[];
 	directoryMappings: Record<string, string>;
 	hooks: HookConfig;
-	stacks: StackPack[];
+	/** Enabled stack packs, each with the stack name from the config as `id` */
+	stacks: (StackPack & { id: StackName })[];
 }

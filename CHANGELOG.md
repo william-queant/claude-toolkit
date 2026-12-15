@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.7 (2026-12-15)
+
+- fix(generator): list every stack skill in the skills README
+
 ## 0.22.6 (2026-12-15)
 
 - fix(cli): count the scaffolded ESNext tsconfig in a new project's stacks
