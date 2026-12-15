@@ -21,6 +21,10 @@ const RULES_PATH = path.join(__dirname, "skill-rules.json");
 // pastes — minified bundles, one-line JSON — can otherwise blow past the 5s hook timeout.
 const MAX_PROMPT_LENGTH = 50_000;
 const MAX_PATH_LENGTH = 1024;
+// From every "add", "add.*table" backtracks over the rest of the line, so a long line of
+// "add add ..." took seconds. Words further apart than this are not one phrase.
+const MAX_PATTERN_GAP = 500;
+const GAP_TOKEN = /(\\.)|(\[(?:\\.|[^\]\\])*\])|\.([*+])/g;
 
 /**
  * @typedef {Object} SkillMatch
@@ -82,6 +86,13 @@ function extractFilePaths(prompt) {
 	);
 }
 
+/** Rewrite each `.*` and `.+` (not an escaped dot, nor one inside a class) as a bounded gap. */
+function boundGaps(pattern) {
+	return String(pattern).replace(GAP_TOKEN, (token, escaped, charClass, quantifier) =>
+		escaped || charClass ? token : `.{${quantifier === "*" ? 0 : 1},${MAX_PATTERN_GAP}}`,
+	);
+}
+
 /**
  * Check if a pattern matches the text
  * @param {string} text - Text to search in
@@ -91,7 +102,7 @@ function extractFilePaths(prompt) {
  */
 function matchesPattern(text, pattern, flags = "i") {
 	try {
-		const regex = new RegExp(pattern, flags);
+		const regex = new RegExp(boundGaps(pattern), flags);
 		return regex.test(text);
 	} catch {
 		return false;

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.9 (2026-12-15)
+
+- perf(skill-eval): bound the gap a .* pattern can span
+
 ## 0.22.8 (2026-12-15)
 
 - fix(skills): stop sending class readers to ct-cloudflare-d1-kv

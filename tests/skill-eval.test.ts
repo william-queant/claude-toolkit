@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -428,5 +428,45 @@ describe("directory mappings with glob keys", () => {
 		expect(matchDirectoryMapping(path, defaultMappings)).toBe("ct-vite-vitest-patterns");
 		expect(matchDirectoryMapping("src/foo/bar.ts", defaultMappings)).toBeNull();
 		expect(matchDirectoryMapping("tests/a.ts", defaultMappings)).toBe("ct-vite-vitest-patterns");
+	});
+});
+
+describe("pattern gaps are bounded", () => {
+	const { matchesPattern } = engine;
+	const gap = (n: number) => `add ${"x ".repeat(n / 2)}table`;
+
+	test("words up to 500 characters apart still match, further ones do not", () => {
+		expect(matchesPattern(gap(490), "(?:add).*(?:table)")).toBe(true);
+		expect(matchesPattern(gap(520), "(?:add).*(?:table)")).toBe(false);
+		expect(matchesPattern(gap(520), "add.+table")).toBe(false);
+	});
+
+	test("an escaped dot or a class keeps its own repetition", () => {
+		const dots = `a${".".repeat(1000)}b`;
+		expect(matchesPattern(dots, "a\\.*b")).toBe(true);
+		expect(matchesPattern(dots, "a[.]*b")).toBe(true);
+		expect(matchesPattern(dots, "a[\\].]*b")).toBe(true);
+	});
+});
+
+describe("evaluate stays fast on adversarial prompts (all stacks)", () => {
+	let dir = "";
+	beforeAll(async () => {
+		dir = await mkdtemp(join(tmpdir(), "ct-skill-eval-all-"));
+		const stacks = readdirSync(fileURLToPath(new URL("../stacks", import.meta.url)));
+		await generate(dir, { stacks, packageManager: "bun" }, { quiet: true, scaffold: false });
+	});
+	afterAll(async () => {
+		await rm(dir, { recursive: true, force: true });
+	});
+
+	test.each(["add ", "create ", "add e2e "])("50k characters of %p", (word) => {
+		const rules = JSON.parse(
+			readFileSync(join(dir, ".claude", "hooks", "skill-rules.json"), "utf8"),
+		);
+		const prompt = word.repeat(Math.ceil(50_000 / word.length)).slice(0, 50_000);
+		const start = performance.now();
+		evaluate(prompt, { rules, skillsDir: join(dir, ".claude", "skills") });
+		expect(performance.now() - start).toBeLessThan(1500);
 	});
 });
