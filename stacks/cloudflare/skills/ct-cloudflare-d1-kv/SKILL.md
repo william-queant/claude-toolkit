@@ -120,7 +120,7 @@ export default defineConfig({
 });
 ```
 
-drizzle-kit 1.0 writes `migrations/<timestamp>_<name>/migration.sql` instead. Wrangler skips that layout, printing "No migrations to apply" and exiting 0, until the D1 binding sets `"migrations_dir": "migrations"` and `"migrations_pattern": "migrations/*/migration.sql"` (`readD1Migrations` takes the same two as `migrationsDir` and `migrationsPattern`). `drizzle-kit up` renames migrations that already ran, so Wrangler lists them as pending and runs them again: check `wrangler d1 migrations list DB --local` and stop before any `--remote` apply.
+drizzle-kit 1.0 writes `migrations/<timestamp>_<name>/migration.sql` instead. Wrangler skips that layout, printing "No migrations to apply" and exiting 0, until the D1 binding sets `"migrations_dir": "migrations"` and `"migrations_pattern": "migrations/*/migration.sql"` (`readD1Migrations` takes the same two as `migrationsDir` and `migrationsPattern`). `drizzle-kit up` renames migrations that already ran, so Wrangler lists them as pending and runs them again: check `wrangler d1 migrations list DB --local` and, if it lists migrations that already ran, stop before any `--remote` apply.
 
 Without a TTY (CI, a hook, an agent's shell), drizzle-kit 0.31 exits 0 and writes nothing when a change needs its rename prompt (a renamed table or column). So:
 

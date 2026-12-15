@@ -60,7 +60,14 @@
 					"drizzle",
 					"drizzle-kit"
 				],
-				"keywordPatterns": ["\\bd1\\b", "\\bkv\\b", "\\bmigrations?\\b", "\\bdrizzle\\b"],
+				"keywordPatterns": [
+					"\\bd1\\b",
+					"\\bkv\\b",
+					"\\bmigrations?\\b",
+					"\\bdrizzle\\b",
+					"\\bcache\\s+api\\b",
+					"\\bcaches\\.default\\b"
+				],
 				"pathPatterns": ["**/migrations/**", "**/*.sql", "**/db/**", "**/drizzle.config.ts"],
 				"intentPatterns": [
 					"(?:create|add|run).*(?:migration|query|table)",

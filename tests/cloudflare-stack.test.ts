@@ -109,6 +109,8 @@ describe("ct-cloudflare-d1-kv", () => {
 		"store the session in kv",
 		"cache the response in the Cache API",
 		"cache the page with caches.default",
+		"use the Cache API for the homepage",
+		"why is caches.default not returning my response",
 	])("%p suggests it", async (prompt) => {
 		expect(await suggested(prompt)).toContain("ct-cloudflare-d1-kv");
 	});

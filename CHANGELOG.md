@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.2 (2026-12-15)
+
+- fix(cloudflare): trigger d1-kv on Cache API prompts
+
 ## 0.22.1 (2026-12-15)
 
 - fix(cloudflare): guard D1 exports, cover drizzle-kit 1.0 and trigger on drizzle
