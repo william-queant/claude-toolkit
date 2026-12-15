@@ -1,6 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { generate } from "../src/generator.ts";
 
 const require = createRequire(import.meta.url);
 const engine = require("../core/hooks/skill-eval.cjs");
@@ -39,7 +44,7 @@ describe("matchesGlob (F01, F24)", () => {
 	});
 });
 
-const { extractFilePaths } = engine;
+const { extractFilePaths, evaluateSkill, matchDirectoryMapping } = engine;
 
 describe("extractFilePaths (F08, F22, F23, F37, F09)", () => {
 	test("detects Windows backslash paths (F08)", () => {
@@ -62,6 +67,101 @@ describe("extractFilePaths (F08, F22, F23, F37, F09)", () => {
 
 	test("still detects .css.ts via the .ts branch (F37 dead-code removal)", () => {
 		expect(extractFilePaths("check src/app/theme.css.ts")).toEqual(["src/app/theme.css.ts"]);
+	});
+
+	test.each([
+		["edit wrangler.jsonc now", "wrangler.jsonc"],
+		["edit apps/api/wrangler.jsonc", "apps/api/wrangler.jsonc"],
+		["edit migrations/0001_init.sql", "migrations/0001_init.sql"],
+		["open public/index.html", "public/index.html"],
+		["see scripts/build.mjs", "scripts/build.mjs"],
+		["see scripts/build.cjs", "scripts/build.cjs"],
+		["see scripts/build.mts", "scripts/build.mts"],
+		["see scripts/build.cts", "scripts/build.cts"],
+	])("detects %p", (prompt, path) => {
+		expect(extractFilePaths(prompt)).toEqual([path]);
+	});
+
+	test("does NOT extract domains, abbreviations or versions as paths", () => {
+		expect(extractFilePaths("deploy to my-app.workers.dev, e.g. v1.2 on example.com")).toEqual([]);
+	});
+
+	test("does NOT read capitalised prose as a directory path", () => {
+		expect(extractFilePaths("add iOS/Android splash screens")).toEqual([]);
+		expect(extractFilePaths("rename Types/Foo")).toEqual([]);
+		expect(extractFilePaths("edit ios/App/App/Info.plist")).toEqual(["ios/App/App/Info.plist"]);
+	});
+
+	test("drops a very long path so a double-** mapping key stays fast", () => {
+		const long = `packages/${"src/".repeat(12_000)}x.md`;
+		const start = performance.now();
+		const paths = extractFilePaths(`edit ${long}`);
+		for (const path of paths) matchDirectoryMapping(path, { "packages/**/src/**/*.test.ts": "x" });
+		expect(paths).toEqual([]);
+		expect(performance.now() - start).toBeLessThan(200);
+	});
+
+	test("recognises every path rule of every stack and the base rules", () => {
+		const root = fileURLToPath(new URL("..", import.meta.url));
+		type Skills = Record<string, { triggers?: { pathPatterns?: string[] } }>;
+		const sets: Skills[] = [
+			JSON.parse(readFileSync(join(root, "templates", "skill-rules.base.json"), "utf8")).skills,
+		];
+		const stacksDir = join(root, "stacks");
+		for (const file of new Bun.Glob("*/stack.json").scanSync(stacksDir)) {
+			sets.push(JSON.parse(readFileSync(join(stacksDir, file), "utf8")).skillRules ?? {});
+		}
+		const globs = new Set(
+			sets.flatMap((skills) =>
+				Object.values(skills).flatMap((skill) => skill.triggers?.pathPatterns ?? []),
+			),
+		);
+		const sampleOf = (glob: string, dir?: string) =>
+			dir ? `${dir}/sample` : glob.replace(/^\*\*\//, "").replace(/\*+/g, "sample");
+
+		let checked = 0;
+		for (const glob of globs) {
+			const dir = glob.match(/^\*\*\/([^*/]+)\/\*\*$/)?.[1];
+			if (!dir && !/\.[A-Za-z0-9]+$/.test(glob)) continue;
+			const sample = sampleOf(glob, dir);
+			expect(matchesGlob(sample, glob), `${sample} matches ${glob}`).toBe(true);
+			expect(extractFilePaths(`edit ${sample}`), glob).toContain(sample);
+			checked++;
+		}
+		expect(checked).toBeGreaterThan(20);
+	});
+
+	test.each([
+		["fix android/app/build.gradle", "android/app/build.gradle"],
+		["edit ios/App/App/Info.plist", "ios/App/App/Info.plist"],
+		["look at the files under db/", "db/"],
+	])("detects directory-only paths in %p", (prompt, path) => {
+		expect(extractFilePaths(prompt)).toEqual([path]);
+	});
+
+	test("ignores URLs but keeps Windows drive paths", () => {
+		expect(extractFilePaths("read https://example.com/index.html")).toEqual([]);
+		expect(extractFilePaths("C:\\proj\\migrations\\0001.sql")).toContain(
+			"/proj/migrations/0001.sql",
+		);
+	});
+
+	test.each([
+		['"src/a.ts"', ["src/a.ts"]],
+		["'a' 'b/c'", ["b/c"]],
+		["`./x`", ["./x"]],
+		['"/a"', []],
+		['"//a"', []],
+		["'a'b/c'", ["b/c"]],
+		['"a/b/"', ["a/b/"]],
+	])("quoted paths: %p", (prompt, paths) => {
+		expect(extractFilePaths(prompt)).toEqual(paths);
+	});
+
+	test("an unclosed quote before a long run of segments stays linear", () => {
+		const start = performance.now();
+		extractFilePaths(`"${"a/".repeat(25_000)}`);
+		expect(performance.now() - start).toBeLessThan(200);
 	});
 
 	test("caps input length so a path past the cap is ignored (F09)", () => {
@@ -285,5 +385,172 @@ describe("advisory output (B5)", () => {
 				expect([phrase, out.includes(phrase)]).toEqual([phrase, false]);
 			}
 		}
+	});
+});
+
+describe("path rules fire from a prompt (generated cloudflare rules)", () => {
+	let dir = "";
+	beforeAll(async () => {
+		dir = await mkdtemp(join(tmpdir(), "ct-skill-eval-"));
+		await generate(
+			dir,
+			{ stacks: ["cloudflare"], packageManager: "bun" },
+			{ quiet: true, scaffold: false },
+		);
+	});
+	afterAll(async () => {
+		await rm(dir, { recursive: true, force: true });
+	});
+
+	test("a wrangler.jsonc path is a reason of its own, beside the wrangler keyword", () => {
+		const rules = JSON.parse(
+			readFileSync(join(dir, ".claude", "hooks", "skill-rules.json"), "utf8"),
+		);
+		const prompt = "edit apps/api/wrangler.jsonc";
+		const match = evaluateSkill(
+			"ct-cloudflare-workers",
+			rules.skills["ct-cloudflare-workers"],
+			prompt,
+			prompt.toLowerCase(),
+			extractFilePaths(prompt),
+			rules,
+		);
+		expect(match.reasons).toContain('path "apps/api/wrangler.jsonc"');
+	});
+});
+
+describe("content patterns fire from a code snippet (generated vite rules)", () => {
+	let dir = "";
+	beforeAll(async () => {
+		dir = await mkdtemp(join(tmpdir(), "ct-skill-eval-vite-"));
+		await generate(
+			dir,
+			{ stacks: ["vite"], packageManager: "bun" },
+			{ quiet: true, scaffold: false },
+		);
+	});
+	afterAll(async () => {
+		await rm(dir, { recursive: true, force: true });
+	});
+
+	test('vi.mock("./x") is a code pattern for ct-vite-vitest-patterns', () => {
+		const rules = JSON.parse(
+			readFileSync(join(dir, ".claude", "hooks", "skill-rules.json"), "utf8"),
+		);
+		const prompt = 'vi.mock("./x")';
+		const match = evaluateSkill(
+			"ct-vite-vitest-patterns",
+			rules.skills["ct-vite-vitest-patterns"],
+			prompt,
+			prompt.toLowerCase(),
+			extractFilePaths(prompt),
+			rules,
+		);
+		expect(match.reasons).toContain("code pattern detected");
+	});
+});
+
+describe("directory mappings with glob keys", () => {
+	test("the vite mapping fires for a nested test file in a prompt", () => {
+		const { defaultMappings } = JSON.parse(
+			readFileSync(fileURLToPath(new URL("../stacks/vite/stack.json", import.meta.url)), "utf8"),
+		);
+		const [path = ""] = extractFilePaths("edit src/foo/bar.test.ts");
+		expect(matchDirectoryMapping(path, defaultMappings)).toBe("ct-vite-vitest-patterns");
+		expect(matchDirectoryMapping("src/foo/bar.ts", defaultMappings)).toBeNull();
+		expect(matchDirectoryMapping("tests/a.ts", defaultMappings)).toBe("ct-vite-vitest-patterns");
+	});
+});
+
+describe("pattern gaps are bounded", () => {
+	const { matchesPattern } = engine;
+	const gap = (n: number) => `add ${"x ".repeat(n / 2)}table`;
+
+	test("words up to 500 characters apart still match, further ones do not", () => {
+		expect(matchesPattern(gap(490), "(?:add).*(?:table)")).toBe(true);
+		expect(matchesPattern(gap(520), "(?:add).*(?:table)")).toBe(false);
+		expect(matchesPattern(gap(520), "add.+table")).toBe(false);
+	});
+
+	test("an escaped dot or a class keeps its own repetition", () => {
+		const dots = `a${".".repeat(1000)}b`;
+		expect(matchesPattern(dots, "a\\.*b")).toBe(true);
+		expect(matchesPattern(dots, "a[.]*b")).toBe(true);
+		expect(matchesPattern(dots, "a[\\].]*b")).toBe(true);
+	});
+
+	const { boundGaps, compileGlob } = engine;
+	const root = fileURLToPath(new URL("..", import.meta.url));
+	type Rule = { triggers?: Record<string, string[]>; excludePatterns?: string[] };
+	const packs = readdirSync(join(root, "stacks")).map((stack) =>
+		JSON.parse(readFileSync(join(root, "stacks", stack, "stack.json"), "utf8")),
+	);
+	const shippedRules: Rule[] = [
+		JSON.parse(readFileSync(join(root, "templates", "skill-rules.base.json"), "utf8")).skills,
+		...packs.map((pack) => pack.skillRules),
+	].flatMap((skills) => Object.values(skills));
+	const patterns = shippedRules.flatMap((rule) => [
+		...["keywordPatterns", "intentPatterns", "contentPatterns"].flatMap(
+			(kind) => rule.triggers?.[kind] ?? [],
+		),
+		...(rule.excludePatterns ?? []),
+	]);
+	const globs = [
+		...shippedRules.flatMap((rule) => rule.triggers?.pathPatterns ?? []),
+		...packs.flatMap((pack) =>
+			Object.keys(pack.defaultMappings).filter((key) => key.includes("*")),
+		),
+	];
+	const compiles = (source: string) => {
+		try {
+			return Boolean(new RegExp(source, "i"));
+		} catch {
+			return false;
+		}
+	};
+
+	test("every shipped pattern compiles, before and after the gap rewrite", () => {
+		expect(patterns.length).toBeGreaterThan(100);
+		expect(patterns.filter((p) => !compiles(p) || !compiles(boundGaps(p)))).toEqual([]);
+		expect(globs.filter((glob) => compileGlob(glob) === null)).toEqual([]);
+	});
+
+	test("no shipped regex rule keeps an unbounded gap once rewritten", () => {
+		const unbounded = (pattern: string) => {
+			let inClass = false;
+			for (let i = 0; i < pattern.length; i++) {
+				const char = pattern[i];
+				if (char === "\\") i++;
+				else if (inClass) inClass = char !== "]";
+				else if (char === "[") inClass = true;
+				else if (char === "." && /^(?:[*+]|\{\d+,\})/.test(pattern.slice(i + 1))) return true;
+			}
+			return false;
+		};
+
+		expect(patterns.filter(unbounded).length).toBeGreaterThan(40);
+		expect(patterns.filter((p) => unbounded(boundGaps(p)))).toEqual([]);
+	});
+});
+
+describe("evaluate stays fast on adversarial prompts (all stacks)", () => {
+	let dir = "";
+	beforeAll(async () => {
+		dir = await mkdtemp(join(tmpdir(), "ct-skill-eval-all-"));
+		const stacks = readdirSync(fileURLToPath(new URL("../stacks", import.meta.url)));
+		await generate(dir, { stacks, packageManager: "bun" }, { quiet: true, scaffold: false });
+	});
+	afterAll(async () => {
+		await rm(dir, { recursive: true, force: true });
+	});
+
+	test.each(["add ", "create ", "add e2e "])("50k characters of %p", (word) => {
+		const rules = JSON.parse(
+			readFileSync(join(dir, ".claude", "hooks", "skill-rules.json"), "utf8"),
+		);
+		const prompt = word.repeat(Math.ceil(50_000 / word.length)).slice(0, 50_000);
+		const start = performance.now();
+		evaluate(prompt, { rules, skillsDir: join(dir, ".claude", "skills") });
+		expect(performance.now() - start).toBeLessThan(4000);
 	});
 });

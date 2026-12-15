@@ -20,6 +20,11 @@ const RULES_PATH = path.join(__dirname, "skill-rules.json");
 // Cap the text handed to the (potentially quadratic) regex scans. Long single-line
 // pastes — minified bundles, one-line JSON — can otherwise blow past the 5s hook timeout.
 const MAX_PROMPT_LENGTH = 50_000;
+const MAX_PATH_LENGTH = 1024;
+// From every "add", "add.*table" backtracks over the rest of the line, so a long line of
+// "add add ..." took seconds. Words further apart than this are not one phrase.
+const MAX_PATTERN_GAP = 500;
+const GAP_TOKEN = /(\\.)|(\[(?:\\.|[^\]\\])*\])|\.([*+])/g;
 
 /**
  * @typedef {Object} SkillMatch
@@ -56,26 +61,36 @@ function extractFilePaths(prompt) {
 	// Match explicit paths with extensions. Negative lookbehind lets a candidate start
 	// after any non-path delimiter — "(", ",", ":", "=", whitespace, quotes, or BOL.
 	const extensionPattern =
-		/(?<![\w\-./])([\w\-./]+\.(?:[tj]sx?|json|gql|ya?ml|md|sh|rs|proto|toml|wasm))\b/gi;
+		/(?<![\w\-./])([\w\-./]+\.(?:[tj]sx?|[cm][tj]s|jsonc?|gql|ya?ml|md|sh|rs|proto|toml|wasm|sql|html?))\b/gi;
 	for (const match of text.matchAll(extensionPattern)) {
 		paths.add(match[1]);
 	}
 
 	// Match paths starting with common directories.
 	const dirPattern =
-		/(?<![\w\-./])((?:src|app|components|worker|workers|proto|hooks|utils|services|styles|locales|tests|\.claude|\.github)\/[\w\-./]+)/gi;
+		/(?<![\w\-./])((?:src|app|components|worker|workers|proto|hooks|utils|services|styles|locales|tests|migrations|db|android|ios|e2e|i18n|theme|types|test-utils|__mocks__|\.storybook|\.claude|\.github)\/[\w\-./]*)/g;
 	for (const match of text.matchAll(dirPattern)) {
 		paths.add(match[1]);
 	}
 
 	// Match quoted paths.
-	const quotedPattern = /["'`]([\w\-./]+\/[\w\-./]+)["'`]/g;
+	const quotedPattern = /["'`]([\w\-./]+)(?=["'`])/g;
 	for (const match of text.matchAll(quotedPattern)) {
-		paths.add(match[1]);
+		if (/.\/./.test(match[1])) paths.add(match[1]);
 	}
 
-	// Require at least one letter so ratios/fractions like "3/4" are not treated as paths.
-	return Array.from(paths).filter((p) => /[A-Za-z]/.test(p));
+	// Require a letter so ratios like "3/4" are not paths, skip URL remainders ("//host/x"),
+	// and bound the length so a glob with two "**" cannot backtrack for seconds.
+	return Array.from(paths).filter(
+		(p) => p.length <= MAX_PATH_LENGTH && /[A-Za-z]/.test(p) && !p.startsWith("//"),
+	);
+}
+
+/** Rewrite each `.*` and `.+` (not an escaped dot, nor one inside a class) as a bounded gap. */
+function boundGaps(pattern) {
+	return String(pattern).replace(GAP_TOKEN, (token, escaped, charClass, quantifier) =>
+		escaped || charClass ? token : `.{${quantifier === "*" ? 0 : 1},${MAX_PATTERN_GAP}}`,
+	);
 }
 
 /**
@@ -87,21 +102,14 @@ function extractFilePaths(prompt) {
  */
 function matchesPattern(text, pattern, flags = "i") {
 	try {
-		const regex = new RegExp(pattern, flags);
+		const regex = new RegExp(boundGaps(pattern), flags);
 		return regex.test(text);
 	} catch {
 		return false;
 	}
 }
 
-/**
- * Check if a glob pattern matches a file path
- * @param {string} filePath - File path to check
- * @param {string} globPattern - Glob pattern (simplified)
- * @returns {boolean}
- */
-function matchesGlob(filePath, globPattern) {
-	const normalized = String(filePath).replace(/\\/g, "/");
+function compileGlob(globPattern) {
 	const regexPattern = globPattern
 		.replace(/[.+^${}()|[\]]/g, "\\$&")
 		.replace(/\*\*\//g, "<<<GLOBSTARSLASH>>>")
@@ -112,11 +120,28 @@ function matchesGlob(filePath, globPattern) {
 		.replace(/<<<GLOBSTAR>>>/g, ".*");
 
 	try {
-		const regex = new RegExp(`^${regexPattern}$`, "i");
-		return regex.test(normalized);
+		return new RegExp(`^${regexPattern}$`, "i");
 	} catch {
-		return false;
+		return null;
 	}
+}
+
+const globCache = new Map();
+
+/**
+ * Check if a glob pattern matches a file path
+ * @param {string} filePath - File path to check
+ * @param {string} globPattern - Glob pattern (simplified)
+ * @returns {boolean}
+ */
+function matchesGlob(filePath, globPattern) {
+	const normalized = String(filePath).replace(/\\/g, "/");
+	let regex = globCache.get(globPattern);
+	if (regex === undefined) {
+		regex = compileGlob(globPattern);
+		globCache.set(globPattern, regex);
+	}
+	return regex?.test(normalized) ?? false;
 }
 
 /**
@@ -127,7 +152,10 @@ function matchesGlob(filePath, globPattern) {
  */
 function matchDirectoryMapping(filePath, mappings) {
 	for (const [dir, skillName] of Object.entries(mappings)) {
-		if (filePath === dir || filePath.startsWith(`${dir}/`)) {
+		const hit = dir.includes("*")
+			? matchesGlob(filePath, dir)
+			: filePath === dir || filePath.startsWith(`${dir}/`);
+		if (hit) {
 			return skillName;
 		}
 	}
@@ -391,6 +419,8 @@ if (require.main === module) {
 
 module.exports = {
 	matchesGlob,
+	compileGlob,
+	boundGaps,
 	matchesPattern,
 	extractFilePaths,
 	matchDirectoryMapping,

@@ -4,7 +4,7 @@
 
 **Type:** Stack Skill (requires `storybook` stack)
 **Source:** [`stacks/storybook/skills/ct-storybook-patterns/SKILL.md`](../../stacks/storybook/skills/ct-storybook-patterns/SKILL.md)
-**Directory Mappings:** `.storybook/`, `src/**/*.stories.tsx`
+**Path Mappings:** `.storybook/`, `src/**/*.stories.tsx`
 **File Extensions:** `.stories.tsx`, `.stories.ts`
 
 ## Overview

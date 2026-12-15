@@ -1,11 +1,6 @@
 {
 	"$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
 	"extends": ["./templates/configs/biome.base.json"],
-	"markdown": {
-		"formatter": {
-			"enabled": false
-		}
-	},
 	"linter": {
 		"rules": {
 			"suspicious": {

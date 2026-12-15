@@ -1,43 +1,19 @@
-import { copyFile as fsCopyFile, readdir, readFile } from "node:fs/promises";
+import { copyFile as fsCopyFile, readdir, readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { tsconfigTextTargetsEsnext } from "./detect.js";
 import {
+	assertValidBranchNames,
 	assertValidHookCommands,
+	buildBranchGuard,
 	buildPostToolUseHooks,
+	DEFAULT_PROTECTED_BRANCHES,
 	SKILL_EVAL_COMMAND,
-	TOOLKIT_HOOK_MARKER,
 } from "./hook-commands.js";
 import { mergeSettings } from "./settings-merge.js";
 import type { ClaudeToolkitConfig, ResolvedConfig, StackPack } from "./types.js";
 import { copyDir, exists, readJson, removePath, writeFileEnsureDir } from "./utils.js";
 
 const TOOLKIT_ROOT = resolve(import.meta.dirname, "..");
-
-/** Branches protected when the config sets no `git.protectedBranches`. */
-const DEFAULT_PROTECTED_BRANCHES = ["main"];
-/** A protected branch name must match this before it is quoted into the guard's `case` pattern. */
-const BRANCH_NAME_PATTERN = /^[A-Za-z0-9._/][A-Za-z0-9._/-]*$/;
-
-/** Throw a clear error naming the first protected branch that fails BRANCH_NAME_PATTERN. */
-function assertValidBranchNames(branches: string[]): void {
-	const invalid = branches.find((b) => !BRANCH_NAME_PATTERN.test(b));
-	if (invalid === undefined) return;
-	throw new Error(
-		`Invalid branch name in git.protectedBranches: ${JSON.stringify(invalid)}. ` +
-			'Use only letters, digits, ".", "_", "/" and "-", and do not start with "-".',
-	);
-}
-
-/**
- * The PreToolUse command that blocks edits on a protected branch, or null when no
- * branch is protected. Names are validated first, then single-quoted into a `case`
- * pattern, so each name is matched literally and never parsed by the shell.
- */
-function buildBranchGuard(branches: string[]): string | null {
-	assertValidBranchNames(branches);
-	if (branches.length === 0) return null;
-	const patterns = branches.map((b) => `'${b}'`).join("|");
-	return `${TOOLKIT_HOOK_MARKER}protect-branch\ncase "$(git branch --show-current)" in ${patterns}) echo '{"block": true, "message": "Cannot edit files on a protected branch. Create a feature branch first."}' >&2; exit 2;; esac`;
-}
 
 /** File in .claude/ recording the toolkit version that last generated it. */
 const MARKER_FILE = ".toolkit-version";
@@ -60,7 +36,7 @@ async function resolveConfig(config: ClaudeToolkitConfig): Promise<ResolvedConfi
 	// Fail before anything is written when a branch name is unsafe to quote into a hook.
 	assertValidBranchNames(config.git?.protectedBranches ?? DEFAULT_PROTECTED_BRANCHES);
 
-	const stacks: StackPack[] = [];
+	const stacks: ResolvedConfig["stacks"] = [];
 	const allMappings: Record<string, string> = {};
 
 	// Load stack packs
@@ -69,7 +45,7 @@ async function resolveConfig(config: ClaudeToolkitConfig): Promise<ResolvedConfi
 		const stackJsonPath = join(stackDir, "stack.json");
 		if (exists(stackJsonPath)) {
 			const pack = await readJson<StackPack>(stackJsonPath);
-			stacks.push(pack);
+			stacks.push({ ...pack, id: stackName });
 			Object.assign(allMappings, pack.defaultMappings);
 		}
 	}
@@ -237,9 +213,7 @@ async function generateSkillRules(claudeDir: string, resolved: ResolvedConfig): 
 	for (const stackName of resolved.config.stacks) {
 		const stackJsonPath = join(TOOLKIT_ROOT, "stacks", stackName, "stack.json");
 		if (exists(stackJsonPath)) {
-			const pack = await readJson<StackPack & { skillRules?: Record<string, unknown> }>(
-				stackJsonPath,
-			);
+			const pack = await readJson<StackPack>(stackJsonPath);
 			if (pack.skillRules) {
 				Object.assign(rules, pack.skillRules);
 			}
@@ -320,9 +294,7 @@ async function readExistingSettings(settingsPath: string): Promise<Record<string
 
 /** Merge the toolkit's hooks and defaults into .claude/settings.json. */
 async function generateSettings(claudeDir: string, resolved: ResolvedConfig): Promise<void> {
-	const branchGuard = buildBranchGuard(
-		resolved.config.git?.protectedBranches ?? DEFAULT_PROTECTED_BRANCHES,
-	);
+	const branchGuard = buildBranchGuard(resolved.config.git);
 	// Hook commands were allowlisted in resolveConfig (assertValidHookCommands).
 	const postToolUseHooks = buildPostToolUseHooks(resolved.hooks);
 	const settingsPath = join(claudeDir, "settings.json");
@@ -351,6 +323,32 @@ async function generateSettings(claudeDir: string, resolved: ResolvedConfig): Pr
 	await writeFileEnsureDir(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
 }
 
+/** Whether a bare run is about to scaffold a tsconfig.json that targets ESNext (none exists yet). */
+export async function willScaffoldEsnextTsconfig(projectDir: string): Promise<boolean> {
+	if (exists(join(projectDir, "tsconfig.json"))) return false;
+	const template = await readFile(
+		join(TOOLKIT_ROOT, "templates", "configs", "tsconfig.base.json"),
+		"utf-8",
+	);
+	return tsconfigTextTargetsEsnext(template);
+}
+
+/** Files Biome reads for `vcs.useIgnoreFile`; when none is a non-empty file it stops with a configuration error. */
+const BIOME_IGNORE_FILES = [".gitignore", ".ignore", join(".git", "info", "exclude")];
+const USE_IGNORE_FILE = '"useIgnoreFile": true';
+
+async function hasBiomeIgnoreFile(projectDir: string): Promise<boolean> {
+	const sizes = await Promise.all(
+		BIOME_IGNORE_FILES.map((file) =>
+			stat(join(projectDir, file)).then(
+				(s) => (s.isFile() ? s.size : 0),
+				() => 0,
+			),
+		),
+	);
+	return sizes.some((size) => size > 0);
+}
+
 /** Scaffold base config files (biome.json, tsconfig.json) into the project */
 async function scaffoldConfigs(
 	projectDir: string,
@@ -369,6 +367,10 @@ async function scaffoldConfigs(
 		const destPath = join(projectDir, dest);
 		if (exists(destPath)) {
 			if (!quiet) console.log(`  Skipped ${dest} (already exists)`);
+		} else if (dest === "biome.json" && !(await hasBiomeIgnoreFile(projectDir))) {
+			const text = await readFile(join(configsDir, src), "utf-8");
+			await writeFileEnsureDir(destPath, text.replace(USE_IGNORE_FILE, '"useIgnoreFile": false'));
+			if (!quiet) console.log(`  Scaffolded ${dest} (vcs.useIgnoreFile off: no .gitignore yet)`);
 		} else {
 			await fsCopyFile(join(configsDir, src), destPath);
 			if (!quiet) console.log(`  Scaffolded ${dest}`);
@@ -396,7 +398,9 @@ async function generateSkillsReadme(claudeDir: string, resolved: ResolvedConfig)
 	content += "|-------|-------|-------------|\n";
 
 	for (const stack of resolved.stacks) {
-		content += `| ${stack.name} | ${stack.name} | ${stack.description} |\n`;
+		for (const [skill, { description }] of Object.entries(stack.skillRules ?? {})) {
+			content += `| ${skill} | ${stack.id} | ${description} |\n`;
+		}
 	}
 
 	content += "\n---\n\n*Generated from claude-toolkit.config.ts*\n";

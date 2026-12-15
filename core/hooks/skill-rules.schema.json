@@ -62,7 +62,7 @@
 		},
 		"directoryMappings": {
 			"type": "object",
-			"description": "Map directory paths to skill names",
+			"description": "Path → skill mappings: a folder, a file name or a glob, matched against paths named in a prompt",
 			"additionalProperties": { "type": "string" }
 		},
 		"skills": {

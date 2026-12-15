@@ -4,7 +4,7 @@
 
 **Type:** Stack Skill (requires `capacitor` stack)
 **Source:** [`stacks/capacitor/skills/ct-capacitor-ota/SKILL.md`](../../stacks/capacitor/skills/ct-capacitor-ota/SKILL.md)
-**Directory Mappings:** `capacitor.config.ts`, `capacitor.config.json`, `ios/`, `android/`
+**Path Mappings:** `capacitor.config.ts`, `capacitor.config.json`, `ios/`, `android/`
 **File Extensions:** _(none — keyed on config + content)_
 
 ## Overview

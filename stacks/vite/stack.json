@@ -49,9 +49,9 @@
 				],
 				"contentPatterns": [
 					"vitest/config",
-					"vi.fn(",
-					"vi.mock(",
-					"vi.spyOn(",
+					"vi\\.fn\\(",
+					"vi\\.mock\\(",
+					"vi\\.spyOn\\(",
 					"vi.useFakeTimers",
 					"toMatchSnapshot",
 					"toMatchInlineSnapshot",

@@ -22,7 +22,12 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { detectStacks } from "../src/detect.js";
-import { generate, readMarker, readToolkitVersion } from "../src/generator.js";
+import {
+	generate,
+	readMarker,
+	readToolkitVersion,
+	willScaffoldEsnextTsconfig,
+} from "../src/generator.js";
 import { DEFAULT_HOOKS } from "../src/hook-commands.js";
 import { buildRefreshHint, inferPackageManager, LOCKFILE_NAMES } from "../src/refresh-hint.js";
 import type { ClaudeToolkitConfig } from "../src/types.js";
@@ -79,7 +84,7 @@ async function scaffoldConfig(configPath: string, stacks: string[]): Promise<voi
 	if (existsSync(templatePath)) {
 		content = (await readFile(templatePath, "utf-8")).replace("stacks: []", stacksLiteral);
 	} else {
-		content = `import { defineConfig } from "claude-toolkit";
+		content = `import { defineConfig } from "claude-toolkit/config";
 
 export default defineConfig({
 	${stacksLiteral},
@@ -125,6 +130,16 @@ async function run(projectDir: string, options: RunOptions = {}): Promise<void> 
 	if (existingConfig === null) {
 		// First run: create the config from what we detect.
 		const detected = detectStacks(projectDir);
+		// This run scaffolds tsconfig.json, so the project targets ESNext from now on.
+		if (
+			!detected.some((d) => d.name === "esnext") &&
+			(await willScaffoldEsnextTsconfig(projectDir))
+		) {
+			detected.push({
+				name: "esnext",
+				reason: "found ESNext target in the tsconfig.json this run scaffolds",
+			});
+		}
 		if (detected.length > 0) {
 			log("Detected stacks:");
 			const pad = Math.max(...detected.map((d) => d.name.length));
@@ -139,7 +154,7 @@ async function run(projectDir: string, options: RunOptions = {}): Promise<void> 
 		log(`Created ${CONFIG_FILENAME}`);
 		// Build the config in memory (mirroring the scaffolded template defaults) so the
 		// first run never depends on importing the freshly-written config file — which
-		// imports "claude-toolkit" and would fail if the package isn't installed yet.
+		// imports "claude-toolkit/config" and would fail if the package isn't installed yet.
 		config = {
 			stacks: detected.map((d) => d.name),
 			packageManager: "bun",
@@ -174,7 +189,7 @@ async function run(projectDir: string, options: RunOptions = {}): Promise<void> 
 			log("\nStack drift detected:");
 			const pad = Math.max(1, ...missing.map((d) => d.name.length));
 			for (const d of missing) {
-				log(`  + ${d.name.padEnd(pad)} — ${d.reason} (detected, not in config)`);
+				log(`  + ${d.name.padEnd(pad)} — ${d.reason}; detected, not in config`);
 			}
 			for (const s of stale) log(`  - ${s} — in config, not detected`);
 			if (missing.length > 0) {

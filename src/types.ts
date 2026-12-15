@@ -19,7 +19,7 @@ export type StackName =
  * put pipes, quotes or && in a package.json script and use "bun run <script>".
  */
 export interface HookConfig {
-	/** Formatter run on each edited JS/TS file (e.g., "bun run biome format --write") */
+	/** Formatter run on each edited JS/TS file (e.g., "bun run biome check --write --no-errors-on-unmatched") */
 	formatter?: string;
 	/** Test runner run on each edited test file (e.g., "bun run vitest run") */
 	testRunner?: string;
@@ -41,6 +41,8 @@ export interface GitConfig {
 	branchPrefix?: string;
 	/** Branches protected from direct edits */
 	protectedBranches?: string[];
+	/** Allow edits on a protected branch that has no commit yet, as in a new repository. Default: true */
+	allowUnbornBranch?: boolean;
 	/** Commit format (default: conventional commits) */
 	commitFormat?: "conventional" | "freeform";
 }
@@ -65,7 +67,7 @@ export interface ClaudeToolkitConfig {
 	packageManager: "bun" | "npm" | "pnpm" | "yarn";
 	/** Hook automation config */
 	hooks?: HookConfig;
-	/** Directory → skill mappings (merged with stack defaults) */
+	/** Path → skill mappings, merged with stack defaults: a folder (`src/components`) or a glob (`src/components/*.tsx`), matched against paths named in a prompt */
 	directoryMappings?: Record<string, string>;
 	/** Git workflow config */
 	git?: GitConfig;
@@ -86,6 +88,8 @@ export interface StackPack {
 	defaultMappings: Record<string, string>;
 	fileExtensions: string[];
 	hookOverrides?: Partial<HookConfig>;
+	/** Skill-eval rules keyed by skill name, one per skill the stack ships */
+	skillRules?: Record<string, { description: string }>;
 }
 
 /** Resolved configuration after merging core + stacks + project config */
@@ -94,5 +98,6 @@ export interface ResolvedConfig {
 	skills: string[];
 	directoryMappings: Record<string, string>;
 	hooks: HookConfig;
-	stacks: StackPack[];
+	/** Enabled stack packs, each with the stack name from the config as `id` */
+	stacks: (StackPack & { id: StackName })[];
 }

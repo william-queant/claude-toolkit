@@ -1,11 +1,13 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, posix } from "node:path";
 import type { StackName } from "./types.js";
 
 /** Result of detecting a stack in a project */
 export interface DetectedStack {
 	name: StackName;
 	reason: string;
+	/** Binding kinds declared in the stack's config files (cloudflare only), in BINDING_KINDS order. */
+	bindings?: string[];
 }
 
 interface PackageJson {
@@ -63,7 +65,8 @@ function readPackageJson(dir: string): PackageJson | null {
 	const pkgPath = join(dir, "package.json");
 	if (!existsSync(pkgPath)) return null;
 	try {
-		return JSON.parse(readFileSync(pkgPath, "utf-8")) as PackageJson;
+		const parsed: unknown = JSON.parse(readFileSync(pkgPath, "utf-8"));
+		return isRecord(parsed) ? (parsed as PackageJson) : null;
 	} catch {
 		return null;
 	}
@@ -83,20 +86,41 @@ function listSubdirs(dir: string): string[] {
 /** Resolve workspace package directories (project-relative) from the root package.json */
 function resolveWorkspaceDirs(projectDir: string, rootPkg: PackageJson | null): string[] {
 	const ws = rootPkg?.workspaces;
-	const patterns = Array.isArray(ws) ? ws : (ws?.packages ?? []);
+	const patterns: unknown = Array.isArray(ws) ? ws : ws?.packages;
 	const dirs: string[] = [];
-	for (const pattern of patterns) {
+	for (const pattern of Array.isArray(patterns) ? patterns : []) {
+		if (typeof pattern !== "string") continue;
 		if (pattern.includes("*")) {
 			// Resolve a glob like "packages/*" or "apps/*" to concrete package dirs
-			const glob = new Bun.Glob(`${pattern}/package.json`);
-			for (const match of glob.scanSync({ cwd: projectDir, onlyFiles: true })) {
-				dirs.push(match.replace(/[/\\]package\.json$/, "").replace(/\\/g, "/"));
+			try {
+				const glob = new Bun.Glob(`${pattern}/package.json`);
+				for (const match of glob.scanSync({ cwd: projectDir, onlyFiles: true })) {
+					dirs.push(match.replace(/[/\\]package\.json$/, "").replace(/\\/g, "/"));
+				}
+			} catch {
+				// keep the directories found before an unreadable one
 			}
 		} else {
-			dirs.push(pattern.replace(/\\/g, "/"));
+			dirs.push(posix.normalize(pattern.replace(/\\/g, "/")).replace(/\/+$/, "") || ".");
 		}
 	}
-	return dirs;
+	return dirs.filter((dir) => !dir.split("/").includes("node_modules"));
+}
+
+function isDirectory(path: string): boolean {
+	try {
+		return statSync(path).isDirectory();
+	} catch {
+		return false;
+	}
+}
+
+function isFile(path: string): boolean {
+	try {
+		return statSync(path).isFile();
+	} catch {
+		return false;
+	}
 }
 
 /** Build the set of directories and package.json files worth inspecting */
@@ -108,10 +132,9 @@ function buildContext(projectDir: string): DetectContext {
 	for (const name of listSubdirs(projectDir)) rels.add(name);
 	for (const dir of resolveWorkspaceDirs(projectDir, rootPkg)) rels.add(dir);
 
-	const scanRoots: ScanRoot[] = [...rels].map((rel) => ({
-		rel,
-		dir: rel === "." ? projectDir : join(projectDir, rel),
-	}));
+	const scanRoots: ScanRoot[] = [...rels]
+		.map((rel) => ({ rel, dir: rel === "." ? projectDir : join(projectDir, rel) }))
+		.filter(({ dir }) => isDirectory(dir));
 
 	const packages: { rel: string; pkg: PackageJson }[] = [];
 	for (const { rel, dir } of scanRoots) {
@@ -123,7 +146,9 @@ function buildContext(projectDir: string): DetectContext {
 }
 
 function pkgHasDep(pkg: PackageJson, name: string): boolean {
-	return name in (pkg.dependencies ?? {}) || name in (pkg.devDependencies ?? {});
+	return [pkg.dependencies, pkg.devDependencies].some(
+		(deps) => isRecord(deps) && Object.hasOwn(deps, name),
+	);
 }
 
 function pkgLabel(rel: string): string {
@@ -150,13 +175,22 @@ function findFile(ctx: DetectContext, name: string): string | null {
 	return null;
 }
 
+/** First file under `cwd` matching `pattern`, or null when there is none or `cwd` cannot be read. */
+function firstMatch(pattern: string, cwd: string): string | null {
+	try {
+		for (const match of new Bun.Glob(pattern).scanSync({ cwd, onlyFiles: true }))
+			return match.replace(/\\/g, "/");
+		return null;
+	} catch {
+		return null;
+	}
+}
+
 /** First scan root containing a `${prefix}.*` config file (top-level only) */
 function findConfig(ctx: DetectContext, prefix: string): string | null {
 	for (const { rel, dir } of ctx.scanRoots) {
-		const glob = new Bun.Glob(`${prefix}.*`);
-		for (const match of glob.scanSync({ cwd: dir, onlyFiles: true })) {
-			return relPath(rel, match);
-		}
+		const match = firstMatch(`${prefix}.*`, dir);
+		if (match) return relPath(rel, match);
 	}
 	return null;
 }
@@ -164,17 +198,10 @@ function findConfig(ctx: DetectContext, prefix: string): string | null {
 /** Look for `*.proto` files directly in scan roots or under a conventional `proto/` dir */
 function findProtoFiles(ctx: DetectContext): string | null {
 	for (const { rel, dir } of ctx.scanRoots) {
-		const direct = new Bun.Glob("*.proto");
-		for (const match of direct.scanSync({ cwd: dir, onlyFiles: true })) {
-			return relPath(rel, match);
-		}
-		const protoDir = join(dir, "proto");
-		if (existsSync(protoDir)) {
-			const nested = new Bun.Glob("**/*.proto");
-			for (const match of nested.scanSync({ cwd: protoDir, onlyFiles: true })) {
-				return relPath(rel, `proto/${match}`);
-			}
-		}
+		const direct = firstMatch("*.proto", dir);
+		if (direct) return relPath(rel, direct);
+		const nested = firstMatch("**/*.proto", join(dir, "proto"));
+		if (nested) return relPath(rel, `proto/${nested}`);
 	}
 	return null;
 }
@@ -188,20 +215,111 @@ function readTextFile(path: string): string | null {
 	}
 }
 
+/** Wrangler config file names in Wrangler's own precedence; it reads only the first one present. */
+const WRANGLER_CONFIGS = ["wrangler.json", "wrangler.jsonc", "wrangler.toml"];
+
+/** Wrangler config keys that declare a binding, with the label detection reports, in report order. */
+const BINDING_KINDS: ReadonlyArray<readonly [key: string, label: string]> = [
+	["d1_databases", "d1"],
+	["kv_namespaces", "kv"],
+	["r2_buckets", "r2"],
+	["queues", "queues"],
+	["workflows", "workflows"],
+	["ai", "ai"],
+	["hyperdrive", "hyperdrive"],
+	["durable_objects", "durable-objects"],
+	["send_email", "send-email"],
+];
+
+// Strings match first, so a `//` or `/*` inside one (a URL, a route pattern) is kept.
+// An unterminated string or comment runs to the end of the text, which keeps both passes linear.
+const JSONC_COMMENT = /("(?:[^"\\]|\\[\s\S])*(?:"|\\?$))|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
+const TRAILING_COMMA = /("(?:[^"\\]|\\[\s\S])*(?:"|\\?$))|,(?=\s*[}\]])/g;
+
+/** JSONC as JSON: BOM, comments and trailing commas outside strings removed. */
+export function stripJsonc(text: string): string {
+	return text
+		.replace(/^\uFEFF/, "")
+		.replace(JSONC_COMMENT, (_match, string?: string) => string ?? " ")
+		.replace(TRAILING_COMMA, (_match, string?: string) => string ?? "");
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isDeclared = (value: unknown): boolean =>
+	Array.isArray(value)
+		? value.length > 0
+		: isRecord(value) &&
+			Object.values(value).some((entry) => !Array.isArray(entry) || entry.length > 0);
+
+/** A Wrangler config as an object, or null when it cannot be read or parsed. */
+function readWranglerConfig(path: string): Record<string, unknown> | null {
+	const text = readTextFile(path);
+	if (text === null) return null;
+	try {
+		const parsed: unknown = path.endsWith(".toml")
+			? Bun.TOML.parse(text)
+			: JSON.parse(stripJsonc(text));
+		return isRecord(parsed) ? parsed : null;
+	} catch {
+		return null;
+	}
+}
+
+const EXPORT_LABELS = new Map<unknown, string>([
+	["durable-object", "durable-objects"],
+	["workflow", "workflows"],
+]);
+
+const LIVE_EXPORT_STATES = new Set<unknown>([undefined, "created", "expecting-transfer"]);
+
+/** Labels of the Durable Objects and Workflows an `exports` map declares; retired classes do not count. */
+function exportLabels(block: Record<string, unknown>): string[] {
+	if (!isRecord(block.exports)) return [];
+	return Object.values(block.exports)
+		.filter(isRecord)
+		.filter((entry) => LIVE_EXPORT_STATES.has(entry.state))
+		.flatMap((entry) => EXPORT_LABELS.get(entry.type) ?? []);
+}
+
+/** Labels of the binding kinds declared at the top level, in `env.<name>` blocks or in their `previews`. */
+function bindingLabels(config: Record<string, unknown>): string[] {
+	const envs = isRecord(config.env) ? Object.values(config.env).filter(isRecord) : [];
+	const blocks = [config, ...envs].flatMap((scope) =>
+		isRecord(scope.previews) ? [scope, scope.previews] : [scope],
+	);
+	const exported = new Set(blocks.flatMap(exportLabels));
+	return BINDING_KINDS.filter(
+		([key, label]) => exported.has(label) || blocks.some((block) => isDeclared(block[key])),
+	).map(([, label]) => label);
+}
+
+/** The Wrangler config of each scan root (the one Wrangler reads), as sorted project-relative paths. */
+function findWranglerConfigs(ctx: DetectContext): string[] {
+	return ctx.scanRoots
+		.flatMap(({ rel, dir }) => {
+			const name = WRANGLER_CONFIGS.find((candidate) => isFile(join(dir, candidate)));
+			return name ? [relPath(rel, name)] : [];
+		})
+		.sort();
+}
+
 /**
- * First scan root whose tsconfig.json sets target/module/lib to ESNext or ES2022+.
- * Uses a lenient text scan because tsconfig files routinely carry comments and
- * trailing commas that would break JSON.parse.
+ * Whether tsconfig text sets target/module/lib to ESNext or ES2022+. A lenient text scan:
+ * tsconfig files routinely carry comments and trailing commas that would break JSON.parse.
  */
-function tsconfigTargetsEsnext(ctx: DetectContext): string | null {
+export function tsconfigTextTargetsEsnext(text: string): boolean {
 	const modern = /es(?:next|20(?:2[2-9]|[3-9]\d))/i; // ESNext or ES2022..ES2099
 	const keyValue = /"(?:target|module|lib)"\s*:\s*(?:"([^"]*)"|\[([^\]]*)\])/gi;
+	return [...text.matchAll(keyValue)].some((m) => modern.test(m[1] ?? m[2] ?? ""));
+}
+
+/** First scan root whose tsconfig.json targets ESNext or ES2022+. */
+function tsconfigTargetsEsnext(ctx: DetectContext): string | null {
 	for (const { rel, dir } of ctx.scanRoots) {
 		const text = readTextFile(join(dir, "tsconfig.json"));
-		if (!text) continue;
-		for (const m of text.matchAll(keyValue)) {
-			if (modern.test(m[1] ?? m[2] ?? "")) return relPath(rel, "tsconfig.json");
-		}
+		if (text && tsconfigTextTargetsEsnext(text)) return relPath(rel, "tsconfig.json");
 	}
 	return null;
 }
@@ -209,7 +327,7 @@ function tsconfigTargetsEsnext(ctx: DetectContext): string | null {
 /** Whether a package.json's engines.node floor is >= `major` (first integer in the range). */
 function enginesNodeAtLeast(pkg: PackageJson, major: number): boolean {
 	const range = pkg.engines?.node;
-	if (!range) return false;
+	if (typeof range !== "string") return false;
 	const m = range.match(/(\d+)/);
 	return m ? Number(m[1]) >= major : false;
 }
@@ -220,11 +338,8 @@ function findMjs(ctx: DetectContext): string | null {
 	for (const { rel, dir } of ctx.scanRoots) {
 		for (const sub of subs) {
 			const searchDir = sub ? join(dir, sub) : dir;
-			if (!existsSync(searchDir)) continue;
-			const glob = new Bun.Glob("*.mjs"); // non-recursive: never descends into node_modules
-			for (const match of glob.scanSync({ cwd: searchDir, onlyFiles: true })) {
-				return relPath(rel, sub ? `${sub}/${match}` : match);
-			}
+			const match = firstMatch("*.mjs", searchDir); // non-recursive: never descends into node_modules
+			if (match) return relPath(rel, sub ? `${sub}/${match}` : match);
 		}
 	}
 	return null;
@@ -278,11 +393,18 @@ const DETECTORS: StackDetector[] = [
 	{
 		name: "cloudflare",
 		detect: (ctx) => {
-			const f =
-				findFile(ctx, "wrangler.toml") ??
-				findFile(ctx, "wrangler.jsonc") ??
-				findFile(ctx, "wrangler.json");
-			return f ? { name: "cloudflare", reason: `found ${f}` } : null;
+			const files = findWranglerConfigs(ctx);
+			if (files.length === 0) return null;
+			const found = new Set(
+				files.flatMap((file) => {
+					const config = readWranglerConfig(join(ctx.projectDir, file));
+					return config ? bindingLabels(config) : [];
+				}),
+			);
+			const bindings = BINDING_KINDS.map(([, label]) => label).filter((label) => found.has(label));
+			const reason = `found ${files.join(", ")}`;
+			if (bindings.length === 0) return { name: "cloudflare", reason };
+			return { name: "cloudflare", reason: `${reason} (${bindings.join(", ")})`, bindings };
 		},
 	},
 	{
@@ -352,8 +474,12 @@ export function detectStacks(projectDir: string): DetectedStack[] {
 	const ctx = buildContext(projectDir);
 	const detected: DetectedStack[] = [];
 	for (const detector of DETECTORS) {
-		const result = detector.detect(ctx);
-		if (result) detected.push(result);
+		try {
+			const result = detector.detect(ctx);
+			if (result) detected.push(result);
+		} catch {
+			// a failing detector skips only itself
+		}
 	}
 	return detected;
 }

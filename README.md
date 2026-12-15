@@ -1,9 +1,12 @@
 # claude-toolkit
 
 [![npm](https://img.shields.io/npm/v/claude-toolkit?logo=npm&logoColor=white&color=CB3837)](https://www.npmjs.com/package/claude-toolkit)
+[![npm@next](https://img.shields.io/npm/v/claude-toolkit/next?logo=npm&logoColor=white&label=npm%40next&color=CB3837)](https://www.npmjs.com/package/claude-toolkit?activeTab=versions)
 [![CI](https://img.shields.io/github/actions/workflow/status/william-queant/claude-toolkit/ci.yml?branch=main&logo=githubactions&logoColor=white&label=CI)](https://github.com/william-queant/claude-toolkit/actions/workflows/ci.yml)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-config-D97757?logo=claude&logoColor=white)](https://docs.anthropic.com/en/docs/claude-code)
 [![Bun](https://img.shields.io/badge/Bun-runtime-000000?logo=bun&logoColor=white)](https://bun.sh)
+[![Biome](https://img.shields.io/badge/Biome-formatter-60A5FA?logo=biome&logoColor=white)](https://biomejs.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [![SolidJS](https://img.shields.io/badge/SolidJS-2C4F7C?logo=solid&logoColor=white)](#available-stacks)
@@ -11,7 +14,9 @@
 [![vanilla-extract](https://img.shields.io/badge/vanilla--extract-DB2777)](#available-stacks)
 [![Rust WASM](https://img.shields.io/badge/Rust_WASM-654FF0?logo=webassembly&logoColor=white)](#available-stacks)
 [![Protobuf](https://img.shields.io/badge/Protobuf-4285F4)](#available-stacks)
-[![Cloudflare](https://img.shields.io/badge/Cloudflare_D1_%2F_KV-F38020?logo=cloudflare&logoColor=white)](#available-stacks)
+[![Cloudflare](https://img.shields.io/badge/Cloudflare_Workers_%2F_D1_%2F_KV-F38020?logo=cloudflare&logoColor=white)](#available-stacks)
+[![Hono](https://img.shields.io/badge/Hono-E36002?logo=hono&logoColor=white)](#available-stacks)
+[![Drizzle](https://img.shields.io/badge/Drizzle-C5F74F?logo=drizzle&logoColor=black)](#available-stacks)
 [![typesafe-i18n](https://img.shields.io/badge/typesafe--i18n-26A69A)](#available-stacks)
 [![Playwright](https://img.shields.io/badge/Playwright-2EAD33)](#available-stacks)
 [![Storybook](https://img.shields.io/badge/Storybook-FF4785?logo=storybook&logoColor=white)](#available-stacks)
@@ -63,13 +68,13 @@ When your package manager runs it:
 4. After a toolkit upgrade, the `prepare` line from Quick Start runs `claude-toolkit refresh`, which rebuilds `.claude/` only when the installed version differs from the one that generated it. Nothing else runs at install time
 
 ```ts
-import { defineConfig } from "claude-toolkit";
+import { defineConfig } from "claude-toolkit/config";
 
 export default defineConfig({
   stacks: ["solidjs", "rust-wasm", "cloudflare", "protobuf"],
   packageManager: "bun",
   hooks: {
-    formatter: "bun run biome format --write",
+    formatter: "bun run biome check --write --no-errors-on-unmatched",
     testRunner: "bun run vitest run",
     typeCheck: "bun run tsc --noEmit",
     typeCheckOnEdit: true,
@@ -81,6 +86,8 @@ export default defineConfig({
   },
 });
 ```
+
+Import `defineConfig` from `claude-toolkit/config`: that entry imports types only, so your type-check never reaches the toolkit's Node and Bun code, even with `"types": []` or without `@types/node` and `@types/bun`. `import { defineConfig } from "claude-toolkit"` keeps working.
 
 ## CLI Commands
 
@@ -101,20 +108,25 @@ The toolkit detects which stacks your project uses by scanning `package.json` de
 
 ```text
 Detected stacks:
-  solidjs    — found solid-js in dependencies
+  solidjs    — found solid-js in root package.json
   vite       — found vite.config.ts
-  cloudflare — found wrangler.toml
-
+  cloudflare — found wrangler.jsonc (d1, kv)
+  esnext     — found ESNext target in the tsconfig.json this run scaffolds
 Created claude-toolkit.config.ts
-Generated .claude/ with 3 stack(s) and 4 core skills
+  Scaffolded biome.json
+  Scaffolded tsconfig.json
+Generated .claude/ with 4 stack(s) and 5 core skills
+Done.
 ```
+
+For `cloudflare`, the reason lists the Wrangler config of the project root, of each folder directly under it and of each workspace package (where a folder has several, the one Wrangler reads: `wrangler.json`, then `wrangler.jsonc`, then `wrangler.toml`), followed by the binding kinds they declare at the top level, in any environment, in a `previews` block, or as a Durable Object or Workflow in `exports`: `d1`, `kv`, `r2`, `queues`, `workflows`, `ai`, `hyperdrive`, `durable-objects`, `send-email`. An empty binding list does not count.
 
 **Later runs** (config exists) — `bunx claude-toolkit` regenerates `.claude/` and reports drift between your config and what it detects, but never edits the config:
 
 ```text
 Stack drift detected:
-  + playwright — found @playwright/test in dependencies (detected, not in config)
-  - rust-wasm  — in config, not detected
+  + playwright — found @playwright/test in root package.json; detected, not in config
+  - rust-wasm — in config, not detected
 
 Run "bunx claude-toolkit --update" to add detected stacks to your config.
 ```
@@ -123,9 +135,12 @@ Run "bunx claude-toolkit --update" to add detected stacks to your config.
 
 ```text
 Adding newly detected stacks to config:
-  + capacitor — found @capacitor/core in dependencies
+  + capacitor — found @capacitor/core in root package.json
 Updated claude-toolkit.config.ts
-Generated .claude/ with 4 stack(s) and 4 core skills
+  Skipped biome.json (already exists)
+  Skipped tsconfig.json (already exists)
+Generated .claude/ with 5 stack(s) and 5 core skills
+Done.
 ```
 
 Stacks in your config that are no longer detected are reported but left unchanged (remove them manually if intended).
@@ -141,7 +156,7 @@ Stacks in your config that are no longer detected are reported but left unchange
 | `vanilla-extract` | Type-safe CSS, sprinkles, recipes, themes                          |
 | `rust-wasm`       | Rust WASM for Cloudflare Workers                                   |
 | `protobuf`        | Protocol Buffers, code generation, contracts                       |
-| `cloudflare`      | D1 database, KV cache, Wrangler                                    |
+| `cloudflare`      | Workers (Wrangler config, types, secrets, environments, Access); D1 with SQL or Drizzle; KV cache |
 | `i18n-typesafe`   | typesafe-i18n internationalization                                 |
 | `playwright`      | Playwright E2E testing, Page Objects, fixtures, CI/CD              |
 | `storybook`       | Storybook interaction testing, CSF 3, visual regression            |
@@ -151,7 +166,7 @@ Stacks in your config that are no longer detected are reported but left unchange
 ## Core Features (always included)
 
 - **Skill Evaluation Engine** — Analyzes prompts and suggests relevant skills
-- **Main Branch Protection** — Prevents accidental edits on protected branches
+- **Main Branch Protection** — Blocks edits to a checkout that is on a protected branch
 - **Auto-formatting** — Formats each JS/TS file Claude edits with `hooks.formatter` (Biome by default)
 - **Auto-testing** — Runs `hooks.testRunner` on a test file when Claude edits it
 - **Type checking** — Opt in with `hooks.typeCheckOnEdit: true` to run `hooks.typeCheck` after each TypeScript edit
@@ -185,15 +200,17 @@ The generated `.claude/settings.json` registers these hooks. Each command is pla
 | Hook               | Runs when Claude…                                          | Config                                             | Default                        |
 | ------------------ | ---------------------------------------------------------- | -------------------------------------------------- | ------------------------------ |
 | Skill suggestions  | receives a prompt                                          | always on                                          | on                             |
-| Protected branches | edits any file on a protected branch — the edit is blocked | `git.protectedBranches`                            | `["main"]`                     |
-| Format             | edits a `.js .jsx .ts .tsx .mjs .cjs .mts .cts` file       | `hooks.formatter`                                  | `bun run biome format --write` |
+| Protected branches | edits a file whose checkout is on a protected branch — the edit is blocked | `git.protectedBranches`, `git.allowUnbornBranch` | `["main"]` |
+| Format             | edits a `.js .jsx .ts .tsx .mjs .cjs .mts .cts` file       | `hooks.formatter`                                  | `bun run biome check --write --no-errors-on-unmatched` |
 | Test               | edits a `*.test.*` or `*.spec.*` file (js/jsx/ts/tsx)      | `hooks.testRunner` (runs that file)                | `bun run vitest run`           |
 | Type-check         | edits a `.ts .tsx .mts .cts` file                          | `hooks.typeCheck` + `hooks.typeCheckOnEdit: true`  | off                            |
 | Extra checks       | edits a `.rs` file                                         | `hooks.extraChecks`                                | none                           |
 | Install            | edits `package.json`                                       | `hooks.installCommand` + `hooks.autoInstall: true` | off                            |
 
-- **They never block.** The format, test, type-check, extra-check and install hooks always exit 0. When a command fails, Claude gets the last lines of its output as context next to the edit and decides what to do. The install hook also writes the last 20 lines of its output to Claude Code's debug log (`claude --debug-file <path>`).
-- **They skip missing tools and ignored files.** A hook does nothing, and prints nothing, unless its command can run: its first word must be on Claude Code's `PATH` (the defaults need `bun`), and a `bun`, `bunx`, `npm`, `npx`, `pnpm` or `yarn` command must find its tool where that command looks for it, as [Monorepos and other package managers](#monorepos-and-other-package-managers) spells out. A bare command (e.g. `tsc --noEmit`) is looked up on the `PATH` only — use `bun run tsc --noEmit`. The lookup starts in the edited file's checkout. In a Claude Code worktree (under `.claude/worktrees/`), Claude Code reads the worktree's own `.claude/`. With `.claude/` gitignored, a fresh worktree has none, so the toolkit's hooks, skills, commands and permission rules only apply there after you install dependencies in the worktree. That install provides the tools the hooks look for, and the `prepare` line then runs `claude-toolkit refresh` to generate the worktree's `.claude/`. The default formatter stays silent until Biome is installed. Files that git ignores (build output, dependencies) are skipped too. If your `biome.json` excludes files with `files.includes`, add `--no-errors-on-unmatched` to the formatter so edits to excluded files are not reported as failures.
+- **The protected-branch guard judges the edited file's checkout.** It blocks an Edit, MultiEdit or Write when the file's checkout (the main checkout or a worktree) is on a protected branch. A file outside any git checkout, such as Claude's scratch and memory files, is never blocked, and neither is a branch with no commit yet (a new repository) unless you set `git.allowUnbornBranch: false`. A Write into a folder that does not exist yet is judged by its nearest existing parent. When the hook cannot read the file path, it judges the working directory. It resolves `.` and `..` in the path as text, as Claude Code's tools do, before looking for the checkout.
+- **The other hooks never block.** The format, test, type-check, extra-check and install hooks always exit 0. When a command fails, Claude gets the last lines of its output as context next to the edit and decides what to do. The install hook also writes the last 20 lines of its output to Claude Code's debug log (`claude --debug-file <path>`).
+- **The default formatter also fixes and lints.** `biome check --write` applies the safe fixes your Biome config enables (with the scaffolded `biome.json`: `let` → `const`, a useless `else` removed, function expressions → arrow functions, imports sorted). An error-level lint diagnostic that no safe fix removes makes it fail, so Claude gets it as a format hook failure (`claude-toolkit format hook: … failed for <file>`). For formatting only, set `hooks.formatter` to `bun run biome format --write --no-errors-on-unmatched`.
+- **They skip missing tools and ignored files.** A hook does nothing, and prints nothing, unless its command can run: its first word must be on Claude Code's `PATH` (the defaults need `bun`), and a `bun`, `bunx`, `npm`, `npx`, `pnpm` or `yarn` command must find its tool where that command looks for it, as [Monorepos and other package managers](#monorepos-and-other-package-managers) spells out. A bare command (e.g. `tsc --noEmit`) is looked up on the `PATH` only — use `bun run tsc --noEmit`. The lookup starts in the edited file's checkout. In a Claude Code worktree (under `.claude/worktrees/`), Claude Code reads the worktree's own `.claude/`. With `.claude/` gitignored, a fresh worktree has none, so the toolkit's hooks, skills, commands and permission rules only apply there after you install dependencies in the worktree. That install provides the tools the hooks look for, and the `prepare` line then runs `claude-toolkit refresh` to generate the worktree's `.claude/`. The default formatter stays silent until Biome is installed. Files that git ignores (build output, dependencies) are skipped too. The default formatter passes `--no-errors-on-unmatched`, so an edit to a file your `biome.json` excludes is not reported as a failure: keep that flag in your own Biome command.
 - **Commands are allowlisted.** A hook command may only contain letters, digits, spaces and `. _ / @ : = + -`, and must start with the program to run (not `eval`, `exec`, `command`, `.`, `source`, a shell with `-c`, or an option). Anything else — quotes, `$`, `;`, `|`, `&&`, redirects, newlines — stops `bunx claude-toolkit` and `claude-toolkit refresh` with an error naming the field and the value. Put such a command in a `package.json` script and reference the script:
 
   ```json
@@ -223,7 +240,7 @@ Yarn Plug'n'Play has no `node_modules`, so a `yarn run` or `yarn exec` check is 
 ```ts
 hooks: {
   testRunner: "bun run --cwd apps/web vitest run",
-  formatter: "pnpm -C apps/web exec biome format --write",
+  formatter: "pnpm -C apps/web exec biome check --write --no-errors-on-unmatched",
   typeCheck: "npm --prefix apps/web run typecheck",
 },
 ```
@@ -290,6 +307,17 @@ CLAUDE.md                 # tracked — project-specific documentation
 - **New configs format with Biome.** Existing configs keep their `formatter`; a Prettier formatter keeps working when Prettier is installed.
 - **Your `settings.json` changes now survive regeneration** (see [Hooks](#hooks)).
 
+## Upgrading to 0.19
+
+- **The protected-branch guard judges the edited file's checkout, not the session's.** A session in the main checkout can now edit a worktree on a feature branch, and a session in a worktree or outside any checkout can no longer edit a checkout that is on a protected branch. Edits outside any git checkout are now allowed, including through a file symlink that points into a protected checkout (the guard judges a symlink where it lives), and so are files inside `.git/` and edits on a branch with no commit yet. Set `git.allowUnbornBranch: false` to keep blocking a new repository's first edits.
+- **Import from `claude-toolkit/config`.** The toolkit never edits an existing config, so change `import { defineConfig } from "claude-toolkit"` yourself if your type-check reports errors from the toolkit's source. The old import keeps working.
+- **New configs format with `bun run biome check --write --no-errors-on-unmatched`.** It also sorts imports and applies safe fixes. Existing configs keep their `hooks.formatter`.
+- **Newly scaffolded `biome.json` files skip Markdown and no longer set `"recommended": true`**, which Biome 2.6 reports as deprecated (the recommended rules stay on without it). An existing `biome.json` is never overwritten: add `"files": { "includes": ["**", "!**/*.md"] }` yourself if Biome reformats your Markdown, and delete the `recommended` line if Biome warns about it.
+- **A newly scaffolded `biome.json` sets `"useIgnoreFile": false` when the project has no ignore file** (`.gitignore`, `.ignore`, or the `.git/info/exclude` that `git init` writes): Biome 2 otherwise stops with a configuration error. Set it to `true` once you add a `.gitignore`.
+- **The `cloudflare` stack has a second skill**, `ct-cloudflare-workers`, and `ct-cloudflare-d1-kv` now covers TypeScript and Drizzle. Run `bunx claude-toolkit` (or let `refresh` run) to get both. Detection now also lists the binding kinds your Wrangler configs declare (see [Stack Auto-Detection](#stack-auto-detection)).
+- **Skill suggestions see more of the paths in your prompt**: `.jsonc`, `.sql`, `.html` and `.mjs`/`.cjs`/`.mts`/`.cts` files, folder paths without a file name (`migrations/`), and `directoryMappings` keys containing `*`, which now match as globs.
+- **Projects set up with 0.18 or earlier still report `esnext` as drift**: the `tsconfig.json` their first run scaffolded targets ESNext, and 0.19 never edits an existing config. Run `bunx claude-toolkit --update` once to add the stack and its `ct-esnext-idioms` skill.
+
 ## Documentation
 
 Full reference documentation for all skills, commands, and agents lives in the [`docs/` directory on GitHub](https://github.com/william-queant/claude-toolkit/blob/main/docs/README.md). It is not included in the npm package.
@@ -309,7 +337,7 @@ Releases go through a release candidate:
 2. Verify the published candidate; fix and cut `rc.N+1` if needed.
 3. Set `X.Y.0`, commit with `SKIP_POST_COMMIT=1`, and publish a normal GitHub Release for `vX.Y.0`. It goes to `latest`.
 
-Publishing uses npm trusted publishing (OIDC): there is no npm token secret, and provenance is automatic. Before publishing, the workflow runs typecheck, lint and tests, strips the dev-only `prepare` script, then runs `bun run check:pack --publish` (no install scripts, no shell or environment access in shipped code, no `docs/`) and `bun run check:smoke` (installs the packed tarball and runs `claude-toolkit refresh`). `.github/workflows/ci.yml` runs typecheck, lint, tests, `check:pack` and `check:smoke` on every push and pull request.
+Publishing uses npm trusted publishing (OIDC): there is no npm token secret, and provenance is automatic. Before publishing, the workflow runs typecheck, lint and tests, strips the dev-only `prepare` script, then runs `bun run check:pack --publish` (no install scripts, no shell or environment access in shipped code, no `docs/`) and `bun run check:smoke` (packs, installs into a temp project, type-checks the config template and runs `claude-toolkit refresh`). `.github/workflows/ci.yml` runs typecheck, lint, tests, `check:pack` and `check:smoke` on every push and pull request.
 
 ## Development
 
@@ -319,5 +347,19 @@ cd claude-toolkit
 bun install
 bun test               # test suite
 bun run check:pack     # tarball guard
-bun run check:smoke    # pack, install into a temp project, run refresh
+bun run check:smoke    # pack, install into a temp project, type-check the config template, run refresh
 ```
+
+### Trying a local change in another project
+
+Keep the npm release in the project's `devDependencies`, and link your clone over it:
+
+```bash
+cd claude-toolkit && bun link                  # once: register the clone
+cd ../my-project && bun link claude-toolkit    # after every install, without --save
+bunx claude-toolkit                            # the bare command: refresh skips while the version is unchanged
+```
+
+- Never use `bun link --save`: it writes a `link:` dependency into `package.json`, and `bun install` then fails in CI and in fresh clones, where the link does not exist.
+- An install puts the npm release back, so link again after `bun install`.
+- With Bun's isolated linker the link has two hops: the project's `node_modules/claude-toolkit` points at the global link, which points at the clone.

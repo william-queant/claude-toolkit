@@ -1,10 +1,11 @@
 /**
- * Input helper for the generated PostToolUse hooks. Filesystem only: it reads the
- * hook's JSON from stdin and, for has-tool, the package.json and node_modules/.bin files
- * around the current directory (the hook first cds to the edited file's checkout). It
- * never starts a process and never reads environment variables.
+ * Input helper for the generated hooks (the PostToolUse hooks and the PreToolUse branch guard).
+ * Filesystem only: it reads the hook's JSON from stdin and, for has-tool, the package.json and
+ * node_modules/.bin files around the current directory (the hook first cds to the edited file's
+ * checkout). It never starts a process and never reads environment variables.
  *
- *   node hook-input.cjs path             Print tool_input.file_path; nothing on bad input.
+ *   node hook-input.cjs path             Print tool_input.file_path, with "." and ".." resolved
+ *                                        textually (no filesystem access); nothing on bad input.
  *   node hook-input.cjs has-tool <name> [<dir> [<scope>]]
  *                                        Exit 0 when <name> is something a command run in
  *                                        <dir> (default ".") can find, 1 otherwise. <scope>
@@ -46,7 +47,9 @@ function readStdin() {
 
 /**
  * tool_input.file_path from a hook's JSON input, or "" when the input is not JSON or
- * has no usable path. Windows separators become "/" so shell patterns stay simple.
+ * has no usable path. Windows separators become "/" so shell patterns stay simple, and "."
+ * and ".." are resolved textually, as Claude Code's tools do, so no later filesystem walk can
+ * disagree with the file that is actually written.
  */
 function filePathFrom(raw, platform = process.platform) {
 	let data;
@@ -57,7 +60,10 @@ function filePathFrom(raw, platform = process.platform) {
 	}
 	const filePath = data?.tool_input?.file_path;
 	if (typeof filePath !== "string" || filePath === "" || hasControlChar(filePath)) return "";
-	return platform === "win32" ? filePath.replace(/\\/g, "/") : filePath;
+	// win32 normalize keeps a UNC prefix and a drive root, which posix normalize would collapse.
+	return platform === "win32"
+		? path.win32.normalize(filePath).replace(/\\/g, "/")
+		: path.posix.normalize(filePath);
 }
 
 /** The project's package.json scripts; {} when there are none. */
