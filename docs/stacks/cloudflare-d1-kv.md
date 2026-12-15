@@ -1,146 +1,64 @@
 # Cloudflare D1 and KV Patterns
 
-> Cloudflare D1 SQL database and KV cache patterns.
+> Cloudflare D1 (SQLite) and KV from Workers: rules for any language, the TypeScript client API, Rust, Drizzle, migrations, operations, tests and KV caching.
 
 **Type:** Stack Skill (requires `cloudflare` stack)
-**Source:** [`stacks/cloudflare/skills/ct-cloudflare-d1-kv/SKILL.md`](../stacks/cloudflare/skills/ct-cloudflare-d1-kv/SKILL.md)
+**Source:** [`stacks/cloudflare/skills/ct-cloudflare-d1-kv/SKILL.md`](../../stacks/cloudflare/skills/ct-cloudflare-d1-kv/SKILL.md)
 **Directory Mappings:** `src/db/`, `migrations/`
 **File Extensions:** `.sql`
 
 ## Overview
 
-D1 is Cloudflare's serverless SQLite database, and KV is an eventually-consistent key-value store. Together they provide primary data storage and read-heavy caching for Workers.
+D1 is Cloudflare's serverless SQLite database, and KV is an eventually consistent key-value store. Worker setup (config, bindings, the generated `Env`, environments) is in [`ct-cloudflare-workers`](cloudflare-workers.md).
 
-## D1 Database
+## D1 rules for any language
 
-### Prepared Statements
+- Prepared statements with bound parameters. Never concatenate SQL.
+- No interactive transactions: writes that must succeed together go in one batch, which runs as a single transaction.
+- Upsert with `INSERT … ON CONFLICT … DO UPDATE` or `DO NOTHING`, never `INSERT OR REPLACE`, which deletes the row (cascading to its children) and resets the columns it omits.
+- `TEXT` IDs (UUID v7 for time-ordered keys, or nanoid).
+- One timestamp representation per database: ISO 8601 `TEXT` or epoch-millisecond `INTEGER`, never both.
+- `created_at` and `updated_at` on every table, indexes on `WHERE` and `JOIN` columns, idempotent migrations.
 
-Always use prepared statements with `.bind()` -- never concatenate SQL strings.
+## Client code
 
-```rust
-let stmt = db.prepare("SELECT * FROM users WHERE id = ?1")
-    .bind(&[id.into()])?;
-let user = stmt.first::<User>(None).await?;
-```
+| Language | Pattern |
+|---|---|
+| TypeScript | `env.DB.prepare("… ?1").bind(x).first<T>()`, `.all<T>()`, `.run()`, `env.DB.batch([...])` |
+| Rust | `db.prepare(…).bind(&[…])?.first::<T>(None)`, `db.batch(vec![…])` |
+| Drizzle | `drizzle(env.DB, { schema })` from `drizzle-orm/d1`, a `sqlite-core` schema with `integer({ mode: "timestamp_ms" })`, `integer({ mode: "boolean" })`, `text({ mode: "json" }).$type<T>()`, `onConflictDoUpdate`, `db.batch([...])` |
 
-### Batch Operations
-
-Execute multiple statements in a single round trip. Batch operations are transactional -- all succeed or all fail.
-
-```rust
-let results = db.batch(vec![
-    db.prepare("INSERT INTO events ...").bind(&[...])?,
-    db.prepare("INSERT INTO event_members ...").bind(&[...])?,
-]).await?;
-```
-
-### Migration Workflow
+## Migrations
 
 ```bash
-wrangler d1 migrations create DB "add_users_table"   # Create migration
-wrangler d1 migrations apply DB --local               # Apply locally
-wrangler d1 migrations apply DB --remote              # Apply to production: explicit confirmation only
+drizzle-kit generate                          # with Drizzle (drizzle.config.ts: dialect "sqlite", out: the migrations folder)
+wrangler d1 migrations create DB add_users    # without Drizzle
+wrangler d1 migrations apply DB --local       # test locally first
+wrangler d1 migrations apply DB --remote      # production: explicit confirmation only
 ```
 
 `--remote` changes the production database: the skill runs it only after a successful `--local` run and the user's explicit confirmation.
 
-### Schema Conventions
+- Without a TTY, drizzle-kit 0.31 exits 0 and writes nothing when a change needs its rename prompt. A CI drift check looks for "No schema changes, nothing to migrate" instead of trusting the exit code.
+- `migrations apply` exits 0 when nothing is pending; scripts check for "No migrations to apply".
+- `migrations list --remote` creates the `d1_migrations` table when it is missing: it is not read-only.
+- With `env` blocks, add `--env <name>`: without it, `DB` is the top-level binding.
 
-- Use `TEXT` for IDs (UUIDs/nanoids, not auto-increment integers)
-- Use `TEXT` for timestamps in ISO 8601 format
-- Always add `created_at` and `updated_at` columns
-- Create indexes for columns used in WHERE clauses and JOINs
-- Use `IF NOT EXISTS` / `IF EXISTS` for idempotent migrations
-- D1 has a **5MB response size limit** -- always use LIMIT
+## Operations and tests
 
-## KV Namespace
+- Time Travel (`wrangler d1 time-travel info|restore`) restores to any minute of the retention window, on explicit request only. `wrangler d1 export --remote` writes a SQL backup.
+- `getPlatformProxy({ configPath, persist: false, remoteBindings: false })` gives Node-based tests a throwaway local D1; `@cloudflare/vitest-plugin` applies migrations with `readD1Migrations` and `applyD1Migrations`.
+- Database size, queries per invocation, bound parameters and statement length are limited: check the current numbers on Cloudflare's D1 limits page.
 
-### Read-Through Caching Pattern
+## KV, Hyperdrive and performance
 
-```rust
-async fn get_user_cached(kv: &KvStore, db: &D1Database, user_id: &str) -> Result<User> {
-    let cache_key = format!("user:{}", user_id);
+- KV is a read-through cache with a TTL on every key, colon-separated keys (`user:{id}:profile`) and invalidation on write; never primary data.
+- Hyperdrive pools connections to an external Postgres or MySQL database.
+- Collapse round trips: `Promise.all` for independent reads, one `IN (...)` query or batch instead of N+1, `EXPLAIN QUERY PLAN` to confirm index use, `caches.default` for whole GET responses, `ctx.waitUntil` for cache writes, Smart Placement only for Workers that make several sequential calls to one back end (an origin, D1 or Hyperdrive).
 
-    // Try cache first
-    if let Some(cached) = kv.get(&cache_key).text().await? {
-        if let Ok(user) = serde_json::from_str::<User>(&cached) {
-            return Ok(user);
-        }
-    }
-
-    // Cache miss -- query DB, then populate cache with TTL
-    let user = /* query D1 */;
-    kv.put(&cache_key, &json)?.expiration_ttl(3600).execute().await?;
-    Ok(user)
-}
-```
-
-### TTL Strategies
-
-| Data Type | TTL | Rationale |
-|---|---|---|
-| User profile | 1 hour | Changes infrequently |
-| Session data | 24 hours | Matches session lifetime |
-| Config/settings | 5 minutes | Needs faster propagation |
-| Public listings | 15 minutes | Balances freshness and load |
-
-### Key Naming Conventions
-
-Use colon-separated hierarchical keys:
-```
-user:{userId}
-user:{userId}:profile
-event:{eventId}
-event:{eventId}:members
-session:{sessionToken}
-cache:feed:{userId}:page:{pageNum}
-```
-
-### Cache Invalidation
-
-Invalidate on write operations by deleting the corresponding cache key after updating D1.
-
-## Hyperdrive (External Database Acceleration)
-
-Hyperdrive accelerates connections to external PostgreSQL/MySQL databases from Workers by maintaining regional connection pools close to your database, eliminating per-request TCP/TLS handshake overhead.
-
-### Setup
-
-```toml
-# wrangler.toml
-[[hyperdrive]]
-binding = "HYPERDRIVE"
-id = "<hyperdrive-config-id>"
-```
-
-```typescript
-// Access the connection string in your Worker
-const sql = env.HYPERDRIVE.connectionString;
-// Pass to your Postgres/MySQL client (e.g., node-postgres, drizzle)
-```
-
-### When to Use
-
-| Scenario | Use |
+| TTL guideline | TTL |
 |---|---|
-| Simple data, edge-native | **D1** (serverless SQLite) |
-| Read-heavy caching layer | **KV** (eventually consistent) |
-| Full relational DB (Postgres/MySQL) | **Hyperdrive** + external DB |
-
-### Key Points
-
-- Always use Hyperdrive when connecting to external databases from Workers
-- Caches common read queries automatically, reducing origin load
-- Connection pool size is configurable per Hyperdrive config (minimum 5 connections)
-- Understands read vs write queries for intelligent caching
-
-## Anti-patterns
-
-| Anti-pattern | Why it's wrong |
-|---|---|
-| **Unbounded queries** | Always use LIMIT. D1 has a 5MB response limit. |
-| **Missing indexes** | D1 is SQLite; without indexes, every query is a full table scan. |
-| **KV as primary data store** | KV is eventually consistent with no query capability. Use D1 for primary data. |
-| **Ignoring batch operations** | Each D1 call is a network round trip. Batch for performance. |
-| **KV cache without TTL** | Stale data without TTL persists indefinitely. |
-| **Not testing migrations locally** | Always apply with `--local` before `--remote`, and `--remote` only with explicit confirmation. |
+| User profile | 1 hour |
+| Session data | 24 hours |
+| Config/settings | 5 minutes |
+| Public listings | 15 minutes |

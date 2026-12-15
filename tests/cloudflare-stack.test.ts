@@ -75,3 +75,38 @@ describe("ct-cloudflare-workers", () => {
 		expect(await suggested(prompt)).not.toContain("ct-cloudflare-workers");
 	});
 });
+
+describe("ct-cloudflare-d1-kv", () => {
+	test("covers TypeScript, Drizzle and one timestamp representation", async () => {
+		const skill = await readSkill("ct-cloudflare-d1-kv");
+		for (const text of [
+			"env.DB.prepare(",
+			"drizzle-orm/d1",
+			'mode: "timestamp_ms"',
+			"ON CONFLICT",
+			"No schema changes, nothing to migrate",
+			"No migrations to apply",
+			"getPlatformProxy",
+		]) {
+			expect([text, skill.includes(text)]).toEqual([text, true]);
+		}
+		expect(skill).not.toContain("`TEXT` for timestamps in ISO 8601");
+		expect(skill).not.toContain("# wrangler.toml");
+	});
+
+	test.each([
+		"run drizzle-kit generate",
+		"open drizzle.config.ts",
+		'sqliteTable("users", {})',
+		'db.prepare("SELECT 1")',
+	])("%p suggests it", async (prompt) => {
+		expect(await suggested(prompt)).toContain("ct-cloudflare-d1-kv");
+	});
+
+	test.each(["deploy with wrangler", "deploy the cloudflare worker with wrangler"])(
+		"%p leaves it to ct-cloudflare-workers",
+		async (prompt) => {
+			expect(await suggested(prompt)).not.toContain("ct-cloudflare-d1-kv");
+		},
+	);
+});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0 (2026-12-15)
+
+- feat(cloudflare): cover TypeScript and Drizzle in ct-cloudflare-d1-kv
+
 ## 0.20.5 (2026-12-15)
 
 - fix(skill-eval): see directory-only paths, ignore URLs and keep the quoted-path scan linear
