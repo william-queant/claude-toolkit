@@ -1,9 +1,12 @@
 # claude-toolkit
 
 [![npm](https://img.shields.io/npm/v/claude-toolkit?logo=npm&logoColor=white&color=CB3837)](https://www.npmjs.com/package/claude-toolkit)
+[![npm@next](https://img.shields.io/npm/v/claude-toolkit/next?logo=npm&logoColor=white&label=npm%40next&color=CB3837)](https://www.npmjs.com/package/claude-toolkit?activeTab=versions)
 [![CI](https://img.shields.io/github/actions/workflow/status/william-queant/claude-toolkit/ci.yml?branch=main&logo=githubactions&logoColor=white&label=CI)](https://github.com/william-queant/claude-toolkit/actions/workflows/ci.yml)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-config-D97757?logo=claude&logoColor=white)](https://docs.anthropic.com/en/docs/claude-code)
 [![Bun](https://img.shields.io/badge/Bun-runtime-000000?logo=bun&logoColor=white)](https://bun.sh)
+[![Biome](https://img.shields.io/badge/Biome-formatter-60A5FA?logo=biome&logoColor=white)](https://biomejs.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [![SolidJS](https://img.shields.io/badge/SolidJS-2C4F7C?logo=solid&logoColor=white)](#available-stacks)
@@ -12,6 +15,8 @@
 [![Rust WASM](https://img.shields.io/badge/Rust_WASM-654FF0?logo=webassembly&logoColor=white)](#available-stacks)
 [![Protobuf](https://img.shields.io/badge/Protobuf-4285F4)](#available-stacks)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare_Workers_%2F_D1_%2F_KV-F38020?logo=cloudflare&logoColor=white)](#available-stacks)
+[![Hono](https://img.shields.io/badge/Hono-E36002?logo=hono&logoColor=white)](#available-stacks)
+[![Drizzle](https://img.shields.io/badge/Drizzle-C5F74F?logo=drizzle&logoColor=black)](#available-stacks)
 [![typesafe-i18n](https://img.shields.io/badge/typesafe--i18n-26A69A)](#available-stacks)
 [![Playwright](https://img.shields.io/badge/Playwright-2EAD33)](#available-stacks)
 [![Storybook](https://img.shields.io/badge/Storybook-FF4785?logo=storybook&logoColor=white)](#available-stacks)
