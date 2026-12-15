@@ -12,10 +12,10 @@ export default defineConfig({
 	// anything else, add a package.json script and reference it with your package manager
 	// (e.g. "bun run <script>"). In a monorepo, target a package: "bun run --cwd apps/web vitest run".
 	hooks: {
-		formatter: "bun run biome format --write",
+		formatter: "bun run biome check --write --no-errors-on-unmatched",
 		testRunner: "bun run vitest run",
-		typeCheck: "bun run tsc --noEmit",
-		// typeCheckOnEdit: true, // also run typeCheck after every .ts/.tsx edit (slow on large projects)
+		typeCheck: "bun run tsc --noEmit", // runs after edits only with typeCheckOnEdit: true
+		// typeCheckOnEdit: true, // run typeCheck after every .ts/.tsx/.mts/.cts edit (slow on large projects)
 		// autoInstall: true, // run the install command after every package.json edit
 		// extraChecks: ['cargo check --target wasm32-unknown-unknown'], // runs at the repo root: add --manifest-path DIR/Cargo.toml for a crate in a subfolder
 	},

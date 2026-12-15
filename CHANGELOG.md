@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.1 (2026-12-15)
+
+- fix(config): format with biome check and skip Markdown in the Biome template
+
 ## 0.19.0 (2026-12-15)
 
 - feat(config): add a types-only claude-toolkit/config entry

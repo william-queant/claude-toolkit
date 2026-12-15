@@ -19,7 +19,7 @@ export type StackName =
  * put pipes, quotes or && in a package.json script and use "bun run <script>".
  */
 export interface HookConfig {
-	/** Formatter run on each edited JS/TS file (e.g., "bun run biome format --write") */
+	/** Formatter run on each edited JS/TS file (e.g., "bun run biome check --write --no-errors-on-unmatched") */
 	formatter?: string;
 	/** Test runner run on each edited test file (e.g., "bun run vitest run") */
 	testRunner?: string;

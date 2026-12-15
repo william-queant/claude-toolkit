@@ -7,15 +7,30 @@ import { DEFAULT_HOOKS, isAllowedHookCommand } from "../src/hook-commands.ts";
 
 const fromRoot = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
-test("the default formatter is Biome, matching the scaffolded biome.json", () => {
+test("the default formatter is Biome's check with safe fixes, matching the scaffolded biome.json", () => {
 	expect(DEFAULT_HOOKS).toEqual({
-		formatter: "bun run biome format --write",
+		formatter: "bun run biome check --write --no-errors-on-unmatched",
 		testRunner: "bun run vitest run",
 		typeCheck: "bun run tsc --noEmit",
 	});
 	for (const command of Object.values(DEFAULT_HOOKS)) {
 		expect(isAllowedHookCommand(command)).toBe(true);
 	}
+});
+
+test("the config template says when typeCheck runs", async () => {
+	const template = await readFile(fromRoot("templates/claude-toolkit.config.ts"), "utf8");
+	expect(template).toContain(
+		'typeCheck: "bun run tsc --noEmit", // runs after edits only with typeCheckOnEdit: true',
+	);
+});
+
+test("the Biome template leaves Markdown alone, and this repo inherits that", async () => {
+	const base = JSON.parse(await readFile(fromRoot("templates/configs/biome.base.json"), "utf8"));
+	expect(base.files.includes).toEqual(["**", "!**/*.md"]);
+	const repo = JSON.parse(await readFile(fromRoot("biome.json"), "utf8"));
+	expect(repo.extends).toEqual(["./templates/configs/biome.base.json"]);
+	expect(repo.markdown).toBeUndefined();
 });
 
 test("the config template and the defineConfig example use the same defaults", async () => {

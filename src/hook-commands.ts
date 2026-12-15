@@ -15,7 +15,7 @@ export const HOOK_COMMAND_PATTERN = /^[A-Za-z0-9 ._/@:=+-]+$/;
 
 /** Hook commands for new configs: the config template and the first run's in-memory config. */
 export const DEFAULT_HOOKS = {
-	formatter: "bun run biome format --write",
+	formatter: "bun run biome check --write --no-errors-on-unmatched",
 	testRunner: "bun run vitest run",
 	typeCheck: "bun run tsc --noEmit",
 } as const satisfies HookConfig;
