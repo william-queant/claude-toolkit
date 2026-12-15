@@ -58,7 +58,7 @@ bunx claude-toolkit refresh      # Regenerate only if the toolkit version change
 
 - **`stacks/`** — Stack-specific implementations
   - Each stack folder (e.g., `stacks/solidjs/`, `stacks/cloudflare/`) contains:
-    - `stack.json`: Metadata (name, description, file extensions, default directory mappings)
+    - `stack.json`: Metadata (name, description, file extensions, default path → skill mappings)
     - `skills/`: Stack-specific skills (e.g., SolidJS reactivity, Vite build config)
     - `agents/`: Stack-specific agents (optional; no stack ships any yet)
   - Each stack's `stack.json` is parsed in `generator.ts` and merged into the resolved config
@@ -85,7 +85,7 @@ bunx claude-toolkit refresh      # Regenerate only if the toolkit version change
 **StackPack**: Each enabled stack contributes a `StackPack` (loaded from `stack.json`). A pack contains:
 
 - Skill names to include in `.claude/skills/`
-- Directory → skill mappings (e.g., `src/components/` → `ct-solidjs-component-patterns`)
+- Path → skill mappings: a folder, a file name or a glob (e.g., `src/components` → `ct-solidjs-patterns`, `wrangler.jsonc` → `ct-cloudflare-workers`)
 - `hookOverrides` exists on the type but the generator never applies it and no stack sets it; hooks come from the project config only
 - File extensions (descriptive since 0.18.0: the format hook matches .js/.jsx/.ts/.tsx/.mjs/.cjs/.mts/.cts regardless of stack)
 
