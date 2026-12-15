@@ -70,6 +70,7 @@ describe("ct-cloudflare-workers", () => {
 		"add a data binding to the form",
 		"deploy the web worker change",
 		"publish the service worker for offline caching",
+		"deploy the service-worker",
 	])("%p does not suggest it", async (prompt) => {
 		expect(await suggested(prompt)).not.toContain("ct-cloudflare-workers");
 	});

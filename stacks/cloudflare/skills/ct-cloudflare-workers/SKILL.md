@@ -93,7 +93,7 @@ wrangler secret put STRIPE_KEY --env staging   # each environment has its own se
 - Declare required secret names under `secrets.required`, so the generated `Env` includes them without depending on a local `.dev.vars`:
 
 ```jsonc
-{ "secrets": { "required": ["STRIPE_KEY", "ACCESS_AUD"] } }
+{ "secrets": { "required": ["STRIPE_KEY"] } }
 ```
 
 ## Environments
@@ -133,9 +133,9 @@ async function verifyAccess(request: Request, env: Env) {
 }
 ```
 
-- `audience` is the Access application's AUD tag. A check of the signature alone accepts tokens minted for any application of the team.
+- `audience` is the Access application's AUD tag. A check of the signature alone accepts tokens minted for any application of the team. It is not secret: keep `ACCESS_AUD` in each environment's `vars`.
 - Machine callers use service tokens (`CF-Access-Client-Id` and `CF-Access-Client-Secret` headers). The Worker still verifies the JWT that Access forwards.
-- When Access fronts the Worker directly, prefer `ctx.access`: it is `undefined` unless Access authenticated the request. Reject when `ctx.access?.aud !== env.ACCESS_AUD`. It is not passed through Service Bindings or RPC, nor to a Worker behind Static Assets: verify the JWT there. Locally, set `"access": { "dev": { "aud": "<aud>" } }` in the Wrangler config.
+- When Access fronts the Worker directly, prefer `ctx.access`: it is `undefined` unless Access authenticated the request. Also reject when `ctx.access?.aud !== env.ACCESS_AUD`, so only the expected Access application admits the request, and give `access.dev.aud` the same value. It is not passed through Service Bindings or RPC, nor to a Worker behind Static Assets: verify the JWT there. Locally, set `"access": { "dev": { "aud": "<aud>" } }` in the Wrangler config.
 - Prefer Worker-level Access (an Access application with a `worker` destination): it covers routes, Custom Domains, `workers.dev` and preview URLs. It rejects WebSocket upgrades with a 403; use hostname-based Access for those.
 - Hostname-based Access protects only that hostname. `workers.dev` and preview URLs bypass it, so turn both off for a Worker protected that way:
 

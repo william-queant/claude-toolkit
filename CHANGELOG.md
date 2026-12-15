@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.2 (2026-12-15)
+
+- fix(cloudflare): treat the Access audience tag as a var
+
 ## 0.20.1 (2026-12-15)
 
 - fix(cloudflare): harden the workers skill's Access, secrets and test advice

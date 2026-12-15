@@ -30,7 +30,7 @@
 					"**/worker-configuration.d.ts"
 				],
 				"intentPatterns": [
-					"(?:deploy|publish|ship)\\b.*\\b(?:(?<!(?:web|service|shared)\\s)workers?|wrangler)\\b",
+					"(?:deploy|publish|ship)\\b.*\\b(?:(?<!(?:web|service|shared)[\\s-])workers?|wrangler)\\b",
 					"(?:add|create|configure|declare)\\b.*\\b(?:d1|kv|r2|queues?|hyperdrive|ai|service|durable object)\\s+bindings?\\b",
 					"(?:add|set|put|rotate)\\b.*\\bsecrets?\\b.*\\b(?:worker|wrangler)\\b",
 					"(?:add|create|configure)\\b.*\\b(?:staging|production|preview)\\s+env(?:ironment)?\\b.*\\b(?:worker|wrangler)\\b"
