@@ -22,7 +22,7 @@ The protected-branch guard now judges the checkout of the file being edited. Con
 - fix(skills): `ct-code-style` sends Worker handler questions to `ct-cloudflare-workers` instead of `ct-cloudflare-d1-kv`.
 - ci: `actions/checkout` and `actions/setup-node` v7, on the Node 24 runtime, replace v4, which ran on the deprecated Node 20. The publish job never restores a setup-node cache.
 - build: `check:smoke` type-checks the shipped config template under strict settings, with no `@types` package, in `bundler`, `node16` and `nodenext` module resolution, and removes its temp project when it fails.
-- docs: README documents the guard, `claude-toolkit/config`, the formatter, the Biome template, binding detection and upgrading to 0.19, with real CLI output, and adds `npm@next`, Biome, TypeScript, Hono and Drizzle badges. New `docs/stacks/cloudflare-workers.md`; `docs/stacks/cloudflare-d1-kv.md` is rewritten. The docs say "path → skill mappings" instead of "directory mappings".
+- docs: README documents the guard, `claude-toolkit/config`, the formatter, the Biome template, binding detection and upgrading to 0.19, with real CLI output, and adds Biome, TypeScript, Hono and Drizzle badges. Its release steps now merge the release branch into `main` before the final release and move `next` to the final. New `docs/stacks/cloudflare-workers.md`; `docs/stacks/cloudflare-d1-kv.md` is rewritten. The docs say "path → skill mappings" instead of "directory mappings".
 
 Behaviour changes to know about:
 

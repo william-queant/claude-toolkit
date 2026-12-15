@@ -1,7 +1,6 @@
 # claude-toolkit
 
 [![npm](https://img.shields.io/npm/v/claude-toolkit?logo=npm&logoColor=white&color=CB3837)](https://www.npmjs.com/package/claude-toolkit)
-[![npm@next](https://img.shields.io/npm/v/claude-toolkit/next?logo=npm&logoColor=white&label=npm%40next&color=CB3837)](https://www.npmjs.com/package/claude-toolkit?activeTab=versions)
 [![CI](https://img.shields.io/github/actions/workflow/status/william-queant/claude-toolkit/ci.yml?branch=main&logo=githubactions&logoColor=white&label=CI)](https://github.com/william-queant/claude-toolkit/actions/workflows/ci.yml)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-config-D97757?logo=claude&logoColor=white)](https://docs.anthropic.com/en/docs/claude-code)
 [![Bun](https://img.shields.io/badge/Bun-runtime-000000?logo=bun&logoColor=white)](https://bun.sh)
@@ -333,9 +332,11 @@ To set an exact version deliberately (a re-baseline, a release candidate, or `1.
 
 Releases go through a release candidate:
 
-1. Set `X.Y.0-rc.N`, commit with `SKIP_POST_COMMIT=1`, and publish a GitHub **pre-release** for tag `vX.Y.0-rc.N`. `.github/workflows/publish.yml` publishes it to the `next` dist-tag.
+1. On the release branch, set `X.Y.0-rc.N`, commit with `SKIP_POST_COMMIT=1`, push, and publish a GitHub **pre-release** for tag `vX.Y.0-rc.N` on that commit. `.github/workflows/publish.yml` publishes it to the `next` dist-tag.
 2. Verify the published candidate; fix and cut `rc.N+1` if needed.
-3. Set `X.Y.0`, commit with `SKIP_POST_COMMIT=1`, and publish a normal GitHub Release for `vX.Y.0`. It goes to `latest`.
+3. Set `X.Y.0` on the branch, commit with `SKIP_POST_COMMIT=1`, and merge the branch into `main`.
+4. Publish a normal GitHub Release for `vX.Y.0` from `main`. It goes to `latest`. Releasing from `main` keeps the README's links to `docs/` on GitHub in step with the published version.
+5. Point `next` at the final, so `@next` never installs an older version than `latest`: `npm dist-tag add claude-toolkit@X.Y.0 next`. The publish workflow only runs `npm publish`, so run this yourself, logged in to npm.
 
 Publishing uses npm trusted publishing (OIDC): there is no npm token secret, and provenance is automatic. Before publishing, the workflow runs typecheck, lint and tests, strips the dev-only `prepare` script, then runs `bun run check:pack --publish` (no install scripts, no shell or environment access in shipped code, no `docs/`) and `bun run check:smoke` (packs, installs into a temp project, type-checks the config template and runs `claude-toolkit refresh`). `.github/workflows/ci.yml` runs typecheck, lint, tests, `check:pack` and `check:smoke` on every push and pull request.
 
