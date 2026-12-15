@@ -86,6 +86,21 @@ describe("extractFilePaths (F08, F22, F23, F37, F09)", () => {
 		expect(extractFilePaths("deploy to my-app.workers.dev, e.g. v1.2 on example.com")).toEqual([]);
 	});
 
+	test("does NOT read capitalised prose as a directory path", () => {
+		expect(extractFilePaths("add iOS/Android splash screens")).toEqual([]);
+		expect(extractFilePaths("rename Types/Foo")).toEqual([]);
+		expect(extractFilePaths("edit ios/App/App/Info.plist")).toEqual(["ios/App/App/Info.plist"]);
+	});
+
+	test("drops a very long path so a double-** mapping key stays fast", () => {
+		const long = `packages/${"src/".repeat(12_000)}x.md`;
+		const start = performance.now();
+		const paths = extractFilePaths(`edit ${long}`);
+		for (const path of paths) matchDirectoryMapping(path, { "packages/**/src/**/*.test.ts": "x" });
+		expect(paths).toEqual([]);
+		expect(performance.now() - start).toBeLessThan(200);
+	});
+
 	test("recognises every path rule of every stack and the base rules", () => {
 		const root = fileURLToPath(new URL("..", import.meta.url));
 		type Skills = Record<string, { triggers?: { pathPatterns?: string[] } }>;

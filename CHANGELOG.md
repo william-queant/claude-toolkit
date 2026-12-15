@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.1 (2026-12-15)
+
+- perf(skill-eval): cache compiled globs and bound path length
+
 ## 0.21.0 (2026-12-15)
 
 - feat(cloudflare): cover TypeScript and Drizzle in ct-cloudflare-d1-kv
