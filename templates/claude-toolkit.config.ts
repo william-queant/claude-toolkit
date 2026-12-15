@@ -1,4 +1,4 @@
-import { defineConfig } from "claude-toolkit";
+import { defineConfig } from "claude-toolkit/config";
 
 export default defineConfig({
 	// Stack packs to activate — each adds skills, directory mappings, and hook rules

@@ -63,7 +63,7 @@ When your package manager runs it:
 4. After a toolkit upgrade, the `prepare` line from Quick Start runs `claude-toolkit refresh`, which rebuilds `.claude/` only when the installed version differs from the one that generated it. Nothing else runs at install time
 
 ```ts
-import { defineConfig } from "claude-toolkit";
+import { defineConfig } from "claude-toolkit/config";
 
 export default defineConfig({
   stacks: ["solidjs", "rust-wasm", "cloudflare", "protobuf"],

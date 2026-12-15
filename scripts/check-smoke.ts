@@ -1,21 +1,40 @@
 #!/usr/bin/env bun
 /**
- * Install smoke test. Packs the package, installs the tarball into a fresh consumer
- * that has a config but no .claude/, and checks that `claude-toolkit refresh`
- * generates .claude/ once and then takes the fast path.
+ * Install smoke test. Packs the package, installs the tarball into a fresh consumer, adds the
+ * shipped config template, type-checks it under strict settings with no @types package, and
+ * checks that `claude-toolkit refresh` generates .claude/ once and then takes the fast path.
  *
  *   bun run check:smoke
  *
  * Dev-only: scripts/ is not in package.json "files", so this file never ships.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	copyFileSync,
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const CONSUMER_CONFIG = `import { defineConfig } from "claude-toolkit";
-
-export default defineConfig({ stacks: [], packageManager: "bun" });
-`;
+/** The strictest settings a consumer is likely to use, with no @types package to lean on. */
+const STRICT_TSCONFIG = {
+	compilerOptions: {
+		target: "ESNext",
+		module: "ESNext",
+		moduleResolution: "bundler",
+		strict: true,
+		types: [],
+		noUncheckedIndexedAccess: true,
+		exactOptionalPropertyTypes: true,
+		verbatimModuleSyntax: true,
+		noEmit: true,
+	},
+	include: ["claude-toolkit.config.ts"],
+};
 
 /** Run a command; throw with its output when it fails. Returns stdout. */
 function run(cmd: string[], cwd: string): string {
@@ -32,6 +51,8 @@ function fail(message: string): never {
 }
 
 const root = join(import.meta.dirname, "..");
+const tsc = Bun.which("tsc", { PATH: join(root, "node_modules", ".bin") });
+if (!tsc) fail("node_modules/.bin/tsc is missing: run bun install");
 const work = mkdtempSync(join(tmpdir(), "ct-smoke-"));
 try {
 	// npm 10 runs "prepare" despite --ignore-scripts; skip anything it printed before the JSON.
@@ -49,8 +70,25 @@ try {
 	const consumer = join(work, "consumer");
 	mkdirSync(consumer);
 	writeFileSync(join(consumer, "package.json"), '{ "name": "ct-smoke", "private": true }\n');
-	writeFileSync(join(consumer, "claude-toolkit.config.ts"), CONSUMER_CONFIG);
 	run([process.execPath, "add", "-d", tarball], consumer);
+
+	const template = join(
+		consumer,
+		"node_modules",
+		"claude-toolkit",
+		"templates",
+		"claude-toolkit.config.ts",
+	);
+	if (!existsSync(template)) fail("the package does not ship templates/claude-toolkit.config.ts");
+	copyFileSync(template, join(consumer, "claude-toolkit.config.ts"));
+	writeFileSync(join(consumer, "tsconfig.json"), `${JSON.stringify(STRICT_TSCONFIG, null, 2)}\n`);
+	try {
+		run([tsc, "-p", join(consumer, "tsconfig.json")], consumer);
+	} catch (err) {
+		fail(
+			`the config template does not type-check under strict settings:\n${(err as Error).message}`,
+		);
+	}
 
 	const bin = Bun.which("claude-toolkit", { PATH: join(consumer, "node_modules", ".bin") });
 	if (!bin) fail("node_modules/.bin/claude-toolkit was not installed");
@@ -65,7 +103,7 @@ try {
 	const second = run([bin, "refresh"], consumer);
 	if (second.trim() !== "") fail(`second refresh did not take the fast path: ${second}`);
 
-	console.log(`check:smoke OK: ${packed.filename} installs and refreshes`);
+	console.log(`check:smoke OK: ${packed.filename} installs, type-checks and refreshes`);
 } finally {
 	rmSync(work, { recursive: true, force: true });
 }

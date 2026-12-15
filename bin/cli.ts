@@ -79,7 +79,7 @@ async function scaffoldConfig(configPath: string, stacks: string[]): Promise<voi
 	if (existsSync(templatePath)) {
 		content = (await readFile(templatePath, "utf-8")).replace("stacks: []", stacksLiteral);
 	} else {
-		content = `import { defineConfig } from "claude-toolkit";
+		content = `import { defineConfig } from "claude-toolkit/config";
 
 export default defineConfig({
 	${stacksLiteral},
@@ -139,7 +139,7 @@ async function run(projectDir: string, options: RunOptions = {}): Promise<void> 
 		log(`Created ${CONFIG_FILENAME}`);
 		// Build the config in memory (mirroring the scaffolded template defaults) so the
 		// first run never depends on importing the freshly-written config file — which
-		// imports "claude-toolkit" and would fail if the package isn't installed yet.
+		// imports "claude-toolkit/config" and would fail if the package isn't installed yet.
 		config = {
 			stacks: detected.map((d) => d.name),
 			packageManager: "bun",
