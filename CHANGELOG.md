@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.8 (2026-12-15)
+
+- fix(skills): stop sending class readers to ct-cloudflare-d1-kv
+
 ## 0.22.7 (2026-12-15)
 
 - fix(generator): list every stack skill in the skills README
