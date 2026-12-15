@@ -311,6 +311,7 @@ CLAUDE.md                 # tracked — project-specific documentation
 - **A newly scaffolded `biome.json` sets `"useIgnoreFile": false` when the project has no ignore file** (`.gitignore`, `.ignore`, or the `.git/info/exclude` that `git init` writes): Biome 2 otherwise stops with a configuration error. Set it to `true` once you add a `.gitignore`.
 - **The `cloudflare` stack has a second skill**, `ct-cloudflare-workers`, and `ct-cloudflare-d1-kv` now covers TypeScript and Drizzle. Run `bunx claude-toolkit` (or let `refresh` run) to get both. Detection now also lists the binding kinds your Wrangler configs declare (see [Stack Auto-Detection](#stack-auto-detection)).
 - **Skill suggestions see more of the paths in your prompt**: `.jsonc`, `.sql`, `.html` and `.mjs`/`.cjs`/`.mts`/`.cts` files, folder paths without a file name (`migrations/`), and `directoryMappings` keys containing `*`, which now match as globs.
+- **Projects set up with 0.18 or earlier still report `esnext` as drift**: the `tsconfig.json` their first run scaffolded targets ESNext, and 0.19 never edits an existing config. Run `bunx claude-toolkit --update` once to add the stack and its `ct-esnext-idioms` skill.
 
 ## Documentation
 
