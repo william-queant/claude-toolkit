@@ -12,7 +12,7 @@ bun run lint:check       # Check code style (read-only)
 bun run lint             # Format and fix code style
 bun test                 # Run the test suite (tests/*.test.ts)
 bun run check:pack       # Tarball guard: no install scripts, shell/env access or docs/ in the package
-bun run check:smoke      # Pack, install into a temp consumer, run claude-toolkit refresh
+bun run check:smoke      # Pack, install into a temp project, type-check the config template, run refresh
 
 # Generate or regenerate .claude/ configuration (in a consumer project)
 bunx claude-toolkit              # Create config (if missing) + regenerate .claude/
@@ -40,7 +40,7 @@ bunx claude-toolkit refresh      # Regenerate only if the toolkit version change
   - `index.ts`: Public API exports (primarily `defineConfig()` and `detectStacks()`)
   - `config.ts`: The types-only entry `claude-toolkit/config` (`exports["./config"]`): `defineConfig` and the config types, imported from `./types.js` with `import type` only, so a consumer's strict type-check never reaches Node or Bun code. Keep `types.ts` free of imports
   - `types.ts`: `ClaudeToolkitConfig`, `StackPack`, `StackName` type definitions and interfaces
-  - `detect.ts`: Stack detection by scanning dependencies and config files; returns a list of detected stacks with reasons. The cloudflare detector reads every Wrangler config in the scan roots (JSONC through `stripJsonc`, TOML through `Bun.TOML.parse`) and reports the binding kinds in its reason and in `DetectedStack.bindings`; it never throws
+  - `detect.ts`: Stack detection by scanning dependencies and config files; returns a list of detected stacks with reasons. The cloudflare detector reads, in each scan root, the one Wrangler config Wrangler reads (`WRANGLER_CONFIGS` order; JSON and JSONC through `stripJsonc`, TOML through `Bun.TOML.parse`) and reports the binding kinds (top level, `env.*`, `previews`, `exports`) in its reason and in `DetectedStack.bindings`. Detection never throws: glob lookups go through `firstMatch` or their own try/catch, and each detector runs in its own try/catch
   - `generator.ts`: Loads stack packs from `stacks/*/stack.json`, merges them with core assets, and writes `.claude/` and supporting config files (biome.json, tsconfig.json if scaffolding is enabled). Also owns the `.claude/.toolkit-version` marker (`readToolkitVersion()`, `readMarker()`), validates `git.protectedBranches` before anything is written, allowlists hook commands in `resolveConfig`, and merges `.claude/settings.json` (`generateSettings`)
   - `hook-commands.ts`: The hook-command allowlist (`HOOK_COMMAND_PATTERN`, `isAllowedHookCommand`, `assertValidHookCommands`), `DEFAULT_HOOKS`, `parseHookCommand` (which tool a bun/bunx/npm/npx/pnpm/yarn `run`/`exec`/`x` command needs and the directory it looks in; every other command is guarded on its runner only) and the POSIX `sh` builders for the protected-branch guard (`buildBranchGuard`, with `BRANCH_NAME_PATTERN` and `assertValidBranchNames`), the PostToolUse hooks and the skill-eval command; every toolkit hook command starts with a `# claude-toolkit:<id>` marker line
   - `settings-merge.ts`: Pure merge of the toolkit's hooks and defaults into an existing `settings.json`; it owns only `# claude-toolkit:` hook entries plus the unmarked entries 0.17 and earlier wrote

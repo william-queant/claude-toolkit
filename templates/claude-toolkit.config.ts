@@ -20,7 +20,7 @@ export default defineConfig({
 		// extraChecks: ['cargo check --target wasm32-unknown-unknown'], // runs at the repo root: add --manifest-path DIR/Cargo.toml for a crate in a subfolder
 	},
 
-	// Directory → skill mappings (merged with stack defaults)
+	// Path → skill mappings, merged with stack defaults: a folder ('src/components') or a glob ('src/**/*.stories.tsx'), matched against paths named in a prompt
 	directoryMappings: {
 		// 'src/components': 'my-skill',
 	},

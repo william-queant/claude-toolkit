@@ -103,22 +103,24 @@ The toolkit detects which stacks your project uses by scanning `package.json` de
 
 ```text
 Detected stacks:
-  solidjs    — found solid-js in dependencies
+  solidjs    — found solid-js in root package.json
   vite       — found vite.config.ts
   cloudflare — found wrangler.jsonc (d1, kv)
-
 Created claude-toolkit.config.ts
-Generated .claude/ with 3 stack(s) and 4 core skills
+  Scaffolded biome.json
+  Scaffolded tsconfig.json
+Generated .claude/ with 3 stack(s) and 5 core skills
+Done.
 ```
 
-For `cloudflare`, the reason lists every Wrangler config in the repo and its workspace packages, followed by the binding kinds they declare at the top level or in any environment: `d1`, `kv`, `r2`, `queues`, `workflows`, `ai`, `hyperdrive`, `durable-objects`, `send-email`.
+For `cloudflare`, the reason lists the Wrangler config of the project root, of each folder directly under it and of each workspace package (where a folder has several, the one Wrangler reads: `wrangler.json`, then `wrangler.jsonc`, then `wrangler.toml`), followed by the binding kinds they declare at the top level, in any environment, in a `previews` block, or as a Durable Object or Workflow in `exports`: `d1`, `kv`, `r2`, `queues`, `workflows`, `ai`, `hyperdrive`, `durable-objects`, `send-email`. An empty binding list does not count.
 
 **Later runs** (config exists) — `bunx claude-toolkit` regenerates `.claude/` and reports drift between your config and what it detects, but never edits the config:
 
 ```text
 Stack drift detected:
-  + playwright — found @playwright/test in dependencies (detected, not in config)
-  - rust-wasm  — in config, not detected
+  + playwright — found @playwright/test in root package.json; detected, not in config
+  - rust-wasm — in config, not detected
 
 Run "bunx claude-toolkit --update" to add detected stacks to your config.
 ```
@@ -127,9 +129,12 @@ Run "bunx claude-toolkit --update" to add detected stacks to your config.
 
 ```text
 Adding newly detected stacks to config:
-  + capacitor — found @capacitor/core in dependencies
+  + capacitor — found @capacitor/core in root package.json
 Updated claude-toolkit.config.ts
-Generated .claude/ with 4 stack(s) and 4 core skills
+  Skipped biome.json (already exists)
+  Skipped tsconfig.json (already exists)
+Generated .claude/ with 4 stack(s) and 5 core skills
+Done.
 ```
 
 Stacks in your config that are no longer detected are reported but left unchanged (remove them manually if intended).
@@ -298,12 +303,12 @@ CLAUDE.md                 # tracked — project-specific documentation
 
 ## Upgrading to 0.19
 
-- **The protected-branch guard judges the edited file's checkout.** Edits outside any git checkout and on a branch with no commit yet are now allowed; a session in the main checkout can edit a worktree on a feature branch, and a session in a worktree can no longer edit the main checkout while it is on a protected branch. Set `git.allowUnbornBranch: false` to keep blocking a new repository's first edits.
-- **The session's own branch no longer matters.** A session outside a checkout can no longer edit it while it is on a protected branch. Two edits that 0.18 blocked from a session on a protected branch are now allowed: files inside `.git/`, which belong to no work tree, and a file symlink outside any checkout that points into a protected one, because the guard judges a symlink where it lives, not where it points.
+- **The protected-branch guard judges the edited file's checkout, not the session's.** A session in the main checkout can now edit a worktree on a feature branch, and a session in a worktree or outside any checkout can no longer edit a checkout that is on a protected branch. Edits outside any git checkout are now allowed, including through a file symlink that points into a protected checkout (the guard judges a symlink where it lives), and so are files inside `.git/` and edits on a branch with no commit yet. Set `git.allowUnbornBranch: false` to keep blocking a new repository's first edits.
 - **Import from `claude-toolkit/config`.** The toolkit never edits an existing config, so change `import { defineConfig } from "claude-toolkit"` yourself if your type-check reports errors from the toolkit's source. The old import keeps working.
 - **New configs format with `bun run biome check --write --no-errors-on-unmatched`.** It also sorts imports and applies safe fixes. Existing configs keep their `hooks.formatter`.
-- **Newly scaffolded `biome.json` files skip Markdown.** An existing `biome.json` is never overwritten: add `"files": { "includes": ["**", "!**/*.md"] }` yourself if Biome reformats your Markdown.
-- **The `cloudflare` stack has a second skill**, `ct-cloudflare-workers`, and `ct-cloudflare-d1-kv` now covers TypeScript and Drizzle. Run `bunx claude-toolkit` (or let `refresh` run) to get both.
+- **Newly scaffolded `biome.json` files skip Markdown and no longer set `"recommended": true`**, which Biome 2.6 reports as deprecated (the recommended rules stay on without it). An existing `biome.json` is never overwritten: add `"files": { "includes": ["**", "!**/*.md"] }` yourself if Biome reformats your Markdown, and delete the `recommended` line if Biome warns about it.
+- **The `cloudflare` stack has a second skill**, `ct-cloudflare-workers`, and `ct-cloudflare-d1-kv` now covers TypeScript and Drizzle. Run `bunx claude-toolkit` (or let `refresh` run) to get both. Detection now also lists the binding kinds your Wrangler configs declare (see [Stack Auto-Detection](#stack-auto-detection)).
+- **Skill suggestions see more of the paths in your prompt**: `.jsonc`, `.sql`, `.html` and `.mjs`/`.cjs`/`.mts`/`.cts` files, folder paths without a file name (`migrations/`), and `directoryMappings` keys containing `*`, which now match as globs.
 
 ## Documentation
 
@@ -324,7 +329,7 @@ Releases go through a release candidate:
 2. Verify the published candidate; fix and cut `rc.N+1` if needed.
 3. Set `X.Y.0`, commit with `SKIP_POST_COMMIT=1`, and publish a normal GitHub Release for `vX.Y.0`. It goes to `latest`.
 
-Publishing uses npm trusted publishing (OIDC): there is no npm token secret, and provenance is automatic. Before publishing, the workflow runs typecheck, lint and tests, strips the dev-only `prepare` script, then runs `bun run check:pack --publish` (no install scripts, no shell or environment access in shipped code, no `docs/`) and `bun run check:smoke` (installs the packed tarball and runs `claude-toolkit refresh`). `.github/workflows/ci.yml` runs typecheck, lint, tests, `check:pack` and `check:smoke` on every push and pull request.
+Publishing uses npm trusted publishing (OIDC): there is no npm token secret, and provenance is automatic. Before publishing, the workflow runs typecheck, lint and tests, strips the dev-only `prepare` script, then runs `bun run check:pack --publish` (no install scripts, no shell or environment access in shipped code, no `docs/`) and `bun run check:smoke` (packs, installs into a temp project, type-checks the config template and runs `claude-toolkit refresh`). `.github/workflows/ci.yml` runs typecheck, lint, tests, `check:pack` and `check:smoke` on every push and pull request.
 
 ## Development
 
@@ -334,7 +339,7 @@ cd claude-toolkit
 bun install
 bun test               # test suite
 bun run check:pack     # tarball guard
-bun run check:smoke    # pack, install into a temp project, run refresh
+bun run check:smoke    # pack, install into a temp project, type-check the config template, run refresh
 ```
 
 ### Trying a local change in another project
