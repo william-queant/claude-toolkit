@@ -1,104 +1,36 @@
 # Changelog
 
-## 0.22.11 (2026-12-15)
-
-- fix(vite): make the vi.fn, vi.mock and vi.spyOn content patterns valid regexes
-
-## 0.22.10 (2026-12-15)
-
-- fix(generator): scaffold a biome.json Biome accepts without a .gitignore
-
-## 0.22.9 (2026-12-15)
-
-- perf(skill-eval): bound the gap a .* pattern can span
-
-## 0.22.8 (2026-12-15)
-
-- fix(skills): stop sending class readers to ct-cloudflare-d1-kv
-
-## 0.22.7 (2026-12-15)
-
-- fix(generator): list every stack skill in the skills README
-
-## 0.22.6 (2026-12-15)
-
-- fix(cli): count the scaffolded ESNext tsconfig in a new project's stacks
-
-## 0.22.5 (2026-12-15)
-
-- fix(detect): never throw on unreadable or odd entries
-
-## 0.22.4 (2026-12-15)
-
-- fix(config): drop the deprecated recommended flag from the Biome template
-
-## 0.22.3 (2026-12-15)
-
-- fix(detect): keep JSONC stripping linear, follow Wrangler's config precedence and never throw on odd workspaces
-
-## 0.22.2 (2026-12-15)
-
-- fix(cloudflare): trigger d1-kv on Cache API prompts
-
-## 0.22.1 (2026-12-15)
-
-- fix(cloudflare): guard D1 exports, cover drizzle-kit 1.0 and trigger on drizzle
-
-## 0.22.0 (2026-12-15)
-
-- feat(detect): list Wrangler binding kinds for the cloudflare stack
-
-## 0.21.1 (2026-12-15)
-
-- perf(skill-eval): cache compiled globs and bound path length
-
-## 0.21.0 (2026-12-15)
-
-- feat(cloudflare): cover TypeScript and Drizzle in ct-cloudflare-d1-kv
-
-## 0.20.5 (2026-12-15)
-
-- fix(skill-eval): see directory-only paths, ignore URLs and keep the quoted-path scan linear
-
-## 0.20.4 (2026-12-15)
-
-- fix(skill-eval): recognise .jsonc, .sql, .html and .mjs/.cjs/.mts/.cts paths in prompts
-
-## 0.20.3 (2026-12-15)
-
-- fix(cloudflare): make clear what ctx.access does not reach
-
-## 0.20.2 (2026-12-15)
-
-- fix(cloudflare): treat the Access audience tag as a var
-
-## 0.20.1 (2026-12-15)
-
-- fix(cloudflare): harden the workers skill's Access, secrets and test advice
-
-## 0.20.0 (2026-12-15)
-
-- feat(cloudflare): add the ct-cloudflare-workers skill
-
-## 0.19.1 (2026-12-15)
-
-- fix(config): format with biome check and skip Markdown in the Biome template
-
 ## 0.19.0 (2026-12-15)
 
-- feat(config): add a types-only claude-toolkit/config entry
+The protected-branch guard now judges the checkout of the file being edited. Configs can import a types-only `claude-toolkit/config`. The `cloudflare` stack gains a Workers skill, its D1 and KV skill now covers TypeScript and Drizzle, and detection lists the binding kinds your Wrangler configs declare. Skill suggestions see more of the paths a prompt names and stay fast on very long prompts.
 
-## 0.18.5 (2026-12-15)
+- fix(hooks): the protected-branch guard judges the checkout of the edited file, not the session's working directory. It reads `tool_input.file_path`, walks up to the nearest existing folder (a Write may create folders) and runs `git -C` there. The path is resolved as text, `.` and `..` included, as Claude Code's tools resolve it, and Windows UNC paths are kept. A file outside any checkout passes, a file symlink is judged where it lives, not where it points, and files inside `.git/` pass. When the helper prints nothing (no path, bad input, no `node`), the guard judges the working directory, so a helper failure never lets every edit through.
+- feat(config): `git.allowUnbornBranch` (default `true`) allows edits on a protected branch that has no commit yet, as in a new repository. Set it to `false` to keep blocking them.
+- feat(config): `claude-toolkit/config` exports `defineConfig` and the config types and imports only types, so a strict type-check of your config never reaches the toolkit's Node and Bun code. New configs, the CLI's fallback config and the README use it; `import { defineConfig } from "claude-toolkit"` still works.
+- fix(config): new configs format with `bun run biome check --write --no-errors-on-unmatched`, which also sorts imports and applies safe fixes; errors Biome cannot fix reach Claude as hook context. Existing configs keep their `hooks.formatter`.
+- fix(config): the scaffolded `biome.json` skips Markdown (`"files": { "includes": ["**", "!**/*.md"] }`) and no longer sets `"recommended": true`, which Biome 2.6 reports as deprecated. The recommended rules stay on without it, and the template sets no `"preset"`, which Biome before 2.5 rejects.
+- fix(generator): a newly scaffolded `biome.json` sets `"useIgnoreFile": false` when the project has no non-empty `.gitignore`, `.ignore` or `.git/info/exclude`. Biome 2 otherwise stops with a configuration error.
+- feat(cloudflare): new skill `ct-cloudflare-workers`: Wrangler configuration and environments (`CLOUDFLARE_ENV`; bindings, vars and secrets are not inherited), the entry point with or without Hono 5, `wrangler types`, secrets (`.dev.vars` or `.env`, both gitignored; `wrangler secret put` deploys at once), `nodejs_compat` only when needed, Cloudflare Access through `ctx.access` checked against a per-environment `ACCESS_AUD` var, and tests with `@cloudflare/vitest-plugin` and `remoteBindings: false`. It prefers Worker-level Access, turns off `workers.dev` and preview URLs only behind hostname-based Access, and notes that `ctx.access` does not reach a Worker called through a Service Binding or RPC, or one behind Static Assets. It is suggested for Wrangler configs, `cloudflare:` imports and prompts about Wrangler, Hono, `workers.dev`, `compatibility_date` or Cloudflare Access.
+- feat(cloudflare): `ct-cloudflare-d1-kv` covers TypeScript and Drizzle next to Rust: the D1 client API, Drizzle on D1, migrations per environment (`--env <name>`), tests that apply migrations with `applyD1Migrations` from `cloudflare:test`, and migrations applied with Wrangler only (`drizzle-kit migrate` keeps its own `__drizzle_migrations` table and `push` writes no migration). For drizzle-kit 1.0, still a release candidate, it gives Wrangler's `migrations_pattern: "migrations/*/migration.sql"` and has Claude check `migrations list --local` after `drizzle-kit up` renames applied migrations, stopping before any `--remote` if it lists migrations that already ran. `wrangler d1 export` now needs an explicit request: it blocks queries while it runs, and Wrangler accepts its own prompt when there is no TTY. The D1 limits, Cache API and Smart Placement advice is corrected. The skill is suggested for D1, KV, Drizzle, migration and Cache API prompts and `.prepare(` code, and no longer for any mention of `wrangler`.
+- feat(detect): the `cloudflare` reason names each Wrangler config and the binding kinds it declares, for example `found apps/api/wrangler.jsonc (d1, kv)`, and `DetectedStack.bindings` lists them. Detection reads one config per folder, the one Wrangler reads (`wrangler.json`, then `wrangler.jsonc`, then `wrangler.toml`), in the project root, each folder directly under it and each workspace package. It counts bindings at the top level, in any `env`, in `previews` blocks, and Durable Objects or Workflows in `exports`. An empty list does not count.
+- fix(detect): detection never throws. JSONC comments and trailing commas are stripped in linear time without touching strings, a BOM is ignored, unreadable or malformed files, non-string or missing workspace entries and anything under `node_modules` are skipped, and each detector runs on its own, so one failure no longer stops the others. Reasons use forward slashes on Windows.
+- fix(cli): a new project no longer reports `esnext` as drift right after its first run: the first run counts the ESNext target of the `tsconfig.json` it scaffolds. The drift line now reads `<reason>; detected, not in config`.
+- fix(skill-eval): skill suggestions recognise `.jsonc`, `.sql`, `.html` and `.mjs`/`.cjs`/`.mts`/`.cts` paths (the `wrangler.jsonc` rule never fired before), folder paths with no file name (`migrations/`, `e2e/`) and `directoryMappings` keys containing `*`, which now match as globs. URLs are no longer read as paths.
+- perf(skill-eval): the hook stays fast on long prompts. The quoted-path scan is linear, compiled globs are cached, paths over 1024 characters are skipped, and an unescaped `.*` or `.+` in a rule spans at most 500 characters. The worst prompt measured (50,000 characters) went from 219 s to about 1 s, under the hook's 5-second timeout.
+- fix(vite): the `vi.fn(`, `vi.mock(` and `vi.spyOn(` code patterns were invalid regexes and never matched. A test now compiles every shipped pattern and glob.
+- fix(generator): the generated skills README lists one row per skill rather than one per stack.
+- fix(skills): `ct-code-style` sends Worker handler questions to `ct-cloudflare-workers` instead of `ct-cloudflare-d1-kv`.
+- ci: `actions/checkout` and `actions/setup-node` v7, on the Node 24 runtime, replace v4, which ran on the deprecated Node 20. The publish job never restores a setup-node cache.
+- build: `check:smoke` type-checks the shipped config template under strict settings, with no `@types` package, in `bundler`, `node16` and `nodenext` module resolution, and removes its temp project when it fails.
+- docs: README documents the guard, `claude-toolkit/config`, the formatter, the Biome template, binding detection and upgrading to 0.19, with real CLI output. New `docs/stacks/cloudflare-workers.md`; `docs/stacks/cloudflare-d1-kv.md` is rewritten. The docs say "path → skill mappings" instead of "directory mappings".
 
-- fix(hooks): keep UNC paths when normalising the edited path
+Behaviour changes to know about:
 
-## 0.18.4 (2026-12-15)
-
-- fix(hooks): normalise the edited path before the branch guard walks it
-
-## 0.18.3 (2026-12-15)
-
-- fix(hooks): judge the edited file's checkout in the protected-branch guard
+- The guard now blocks a session in a worktree, or outside any checkout, from editing a checkout on a protected branch. It now allows a session on a protected branch to edit a worktree on a feature branch, files outside any checkout (Claude's scratch and memory files included, and a symlink into a protected checkout), files inside `.git/`, and the first edits of a new repository (`git.allowUnbornBranch: false` blocks those again).
+- Nothing edits an existing config or `biome.json`. For the new import, formatter or Biome template, change them yourself (README, Upgrading to 0.19).
+- `ct-cloudflare-d1-kv` is no longer suggested on every Wrangler prompt; `ct-cloudflare-workers` is. Skills mapped to `.jsonc`, `.sql`, `.html`, `.mjs`/`.cjs`/`.mts`/`.cts` files or bare folders are suggested more often.
+- Scripts that parse the drift line see `; detected, not in config` instead of ` (detected, not in config)`.
+- Types: `ResolvedConfig.stacks` is `(StackPack & { id: StackName })[]` and `StackPack` gains an optional `skillRules`. Code that builds a `ResolvedConfig` by hand must add `id`.
 
 ## 0.18.2 (2026-12-14)
 
