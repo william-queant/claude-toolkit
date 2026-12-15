@@ -6,6 +6,8 @@ import type { StackName } from "./types.js";
 export interface DetectedStack {
 	name: StackName;
 	reason: string;
+	/** Binding kinds declared in the stack's config files (cloudflare only), in BINDING_KINDS order. */
+	bindings?: string[];
 }
 
 interface PackageJson {
@@ -93,7 +95,7 @@ function resolveWorkspaceDirs(projectDir: string, rootPkg: PackageJson | null): 
 				dirs.push(match.replace(/[/\\]package\.json$/, "").replace(/\\/g, "/"));
 			}
 		} else {
-			dirs.push(pattern.replace(/\\/g, "/"));
+			dirs.push(pattern.replace(/\\/g, "/").replace(/\/+$/, "").replace(/^\.\//, ""));
 		}
 	}
 	return dirs;
@@ -188,6 +190,75 @@ function readTextFile(path: string): string | null {
 	}
 }
 
+/** Wrangler config file names; every one present in a scan root is read. */
+const WRANGLER_CONFIGS = ["wrangler.toml", "wrangler.jsonc", "wrangler.json"];
+
+/** Wrangler config keys that declare a binding, with the label detection reports, in report order. */
+const BINDING_KINDS: ReadonlyArray<readonly [key: string, label: string]> = [
+	["d1_databases", "d1"],
+	["kv_namespaces", "kv"],
+	["r2_buckets", "r2"],
+	["queues", "queues"],
+	["workflows", "workflows"],
+	["ai", "ai"],
+	["hyperdrive", "hyperdrive"],
+	["durable_objects", "durable-objects"],
+	["send_email", "send-email"],
+];
+
+// Strings match first, so a `//` or `/*` inside one (a URL, a route pattern) is kept.
+// An unterminated string or comment runs to the end of the text, which keeps both passes linear.
+const JSONC_COMMENT = /("(?:[^"\\]|\\[\s\S])*(?:"|$))|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
+const TRAILING_COMMA = /("(?:[^"\\]|\\[\s\S])*(?:"|$))|,(?=\s*[}\]])/g;
+
+/** JSONC as JSON: BOM, comments and trailing commas outside strings removed. */
+export function stripJsonc(text: string): string {
+	return text
+		.replace(/^\uFEFF/, "")
+		.replace(JSONC_COMMENT, (_match, string?: string) => string ?? " ")
+		.replace(TRAILING_COMMA, (_match, string?: string) => string ?? "");
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isDeclared = (value: unknown): boolean =>
+	Array.isArray(value) ? value.length > 0 : isRecord(value);
+
+/** A Wrangler config as an object, or null when it cannot be read or parsed. */
+function readWranglerConfig(path: string): Record<string, unknown> | null {
+	const text = readTextFile(path);
+	if (text === null) return null;
+	try {
+		const parsed: unknown = path.endsWith(".toml")
+			? Bun.TOML.parse(text)
+			: JSON.parse(stripJsonc(text));
+		return isRecord(parsed) ? parsed : null;
+	} catch {
+		return null;
+	}
+}
+
+/** Labels of the binding kinds declared at the top level or in any `env.<name>` block. */
+function bindingLabels(config: Record<string, unknown>): string[] {
+	const envs = isRecord(config.env) ? Object.values(config.env).filter(isRecord) : [];
+	const blocks = [config, ...envs];
+	return BINDING_KINDS.filter(([key]) => blocks.some((block) => isDeclared(block[key]))).map(
+		([, label]) => label,
+	);
+}
+
+/** Every Wrangler config in the scan roots, as sorted project-relative paths. */
+function findWranglerConfigs(ctx: DetectContext): string[] {
+	return ctx.scanRoots
+		.flatMap(({ rel, dir }) =>
+			WRANGLER_CONFIGS.filter((name) => existsSync(join(dir, name))).map((name) =>
+				relPath(rel, name),
+			),
+		)
+		.sort();
+}
+
 /**
  * First scan root whose tsconfig.json sets target/module/lib to ESNext or ES2022+.
  * Uses a lenient text scan because tsconfig files routinely carry comments and
@@ -278,11 +349,18 @@ const DETECTORS: StackDetector[] = [
 	{
 		name: "cloudflare",
 		detect: (ctx) => {
-			const f =
-				findFile(ctx, "wrangler.toml") ??
-				findFile(ctx, "wrangler.jsonc") ??
-				findFile(ctx, "wrangler.json");
-			return f ? { name: "cloudflare", reason: `found ${f}` } : null;
+			const files = findWranglerConfigs(ctx);
+			if (files.length === 0) return null;
+			const found = new Set(
+				files.flatMap((file) => {
+					const config = readWranglerConfig(join(ctx.projectDir, file));
+					return config ? bindingLabels(config) : [];
+				}),
+			);
+			const bindings = BINDING_KINDS.map(([, label]) => label).filter((label) => found.has(label));
+			const reason = `found ${files.join(", ")}`;
+			if (bindings.length === 0) return { name: "cloudflare", reason };
+			return { name: "cloudflare", reason: `${reason} (${bindings.join(", ")})`, bindings };
 		},
 	},
 	{

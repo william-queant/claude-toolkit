@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.0 (2026-12-15)
+
+- feat(detect): list Wrangler binding kinds for the cloudflare stack
+
 ## 0.21.1 (2026-12-15)
 
 - perf(skill-eval): cache compiled globs and bound path length
