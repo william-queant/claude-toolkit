@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0 (2026-12-15)
+
+- feat(cloudflare): add the ct-cloudflare-workers skill
+
 ## 0.19.1 (2026-12-15)
 
 - fix(config): format with biome check and skip Markdown in the Biome template

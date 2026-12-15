@@ -1,0 +1,67 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { generate } from "../src/generator.ts";
+
+const require = createRequire(import.meta.url);
+const { evaluate } = require("../core/hooks/skill-eval.cjs");
+
+let dir = "";
+beforeAll(async () => {
+	dir = await mkdtemp(join(tmpdir(), "ct-cloudflare-"));
+	await generate(
+		dir,
+		{ stacks: ["cloudflare"], packageManager: "bun" },
+		{ quiet: true, scaffold: false },
+	);
+});
+afterAll(async () => {
+	await rm(dir, { recursive: true, force: true });
+});
+
+const skillsDir = () => join(dir, ".claude", "skills");
+const readSkill = (name: string) => readFile(join(skillsDir(), name, "SKILL.md"), "utf8");
+const rules = async () =>
+	JSON.parse(await readFile(join(dir, ".claude", "hooks", "skill-rules.json"), "utf8"));
+
+/** Skills the hook suggests for `prompt`, leaving out the "Related:" ones. */
+async function suggested(prompt: string): Promise<string[]> {
+	const line: string = evaluate(prompt, { rules: await rules(), skillsDir: skillsDir() });
+	const [ranked = ""] = line.split("Related:");
+	return [...ranked.matchAll(/ct-[a-z0-9-]+/g)].map((m) => m[0]);
+}
+
+describe("ct-cloudflare-workers", () => {
+	test("ships with the cloudflare stack, with its rules and mappings", async () => {
+		expect(await readSkill("ct-cloudflare-workers")).toStartWith(
+			"---\nname: ct-cloudflare-workers\n",
+		);
+		const r = await rules();
+		expect(r.skills["ct-cloudflare-workers"].relatedSkills).toContain("ct-cloudflare-d1-kv");
+		expect(r.skills["ct-cloudflare-d1-kv"].relatedSkills).toContain("ct-cloudflare-workers");
+		for (const file of ["wrangler.jsonc", "wrangler.json", "wrangler.toml"]) {
+			expect(r.directoryMappings[file]).toBe("ct-cloudflare-workers");
+		}
+		expect(r.skills["ct-cloudflare-d1-kv"].triggers.pathPatterns).not.toContain("**/wrangler.toml");
+	});
+
+	test.each([
+		"deploy the worker to production",
+		"add a D1 binding for the jobs database",
+		"put a new wrangler secret for staging",
+		"edit apps/api/wrangler.jsonc",
+		"set up a Hono router",
+	])("%p suggests it", async (prompt) => {
+		expect(await suggested(prompt)).toContain("ct-cloudflare-workers");
+	});
+
+	test.each([
+		"refresh the access token",
+		"move image decoding into a web worker",
+		"add a data binding to the form",
+	])("%p does not suggest it", async (prompt) => {
+		expect(await suggested(prompt)).not.toContain("ct-cloudflare-workers");
+	});
+});

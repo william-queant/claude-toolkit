@@ -1,26 +1,57 @@
 {
 	"name": "ct-cloudflare-d1-kv",
-	"description": "Cloudflare D1 database and KV cache patterns",
+	"description": "Cloudflare Workers, D1 and KV",
 	"defaultMappings": {
 		"src/db": "ct-cloudflare-d1-kv",
-		"migrations": "ct-cloudflare-d1-kv"
+		"migrations": "ct-cloudflare-d1-kv",
+		"wrangler.jsonc": "ct-cloudflare-workers",
+		"wrangler.json": "ct-cloudflare-workers",
+		"wrangler.toml": "ct-cloudflare-workers"
 	},
 	"fileExtensions": ["sql"],
 	"skillRules": {
+		"ct-cloudflare-workers": {
+			"description": "Cloudflare Workers: Wrangler config, entry point, generated types, secrets, environments, Access, runtime rules and tests",
+			"priority": 7,
+			"triggers": {
+				"keywords": ["wrangler", "hono", "workers.dev", "compatibility_date"],
+				"keywordPatterns": ["\\bwrangler\\b", "\\bcloudflare\\s+workers?\\b", "\\bhono\\b"],
+				"pathPatterns": [
+					"**/wrangler.jsonc",
+					"**/wrangler.json",
+					"**/wrangler.toml",
+					"**/worker-configuration.d.ts"
+				],
+				"intentPatterns": [
+					"(?:deploy|publish|ship)\\b.*\\b(?:worker|wrangler)\\b",
+					"(?:add|create|configure|declare)\\b.*\\b(?:d1|kv|r2|queues?|hyperdrive|ai|service|durable object)\\s+bindings?\\b",
+					"(?:add|set|put|rotate)\\b.*\\bsecrets?\\b.*\\b(?:worker|wrangler)\\b",
+					"(?:add|create|configure)\\b.*\\b(?:staging|production|preview)\\s+env(?:ironment)?\\b.*\\b(?:worker|wrangler)\\b"
+				],
+				"contentPatterns": [
+					"ExportedHandler",
+					"new Hono",
+					"Cf-Access-Jwt-Assertion",
+					"ctx\\.waitUntil",
+					"from \"cloudflare:"
+				]
+			},
+			"relatedSkills": ["ct-cloudflare-d1-kv", "ct-rust-wasm-patterns"]
+		},
 		"ct-cloudflare-d1-kv": {
 			"description": "Cloudflare D1 SQL and KV cache patterns",
 			"priority": 7,
 			"triggers": {
 				"keywords": ["d1", "kv", "cloudflare", "wrangler", "database", "cache", "sql", "migration"],
 				"keywordPatterns": ["\\bd1\\b", "\\bkv\\b", "\\bwrangler\\b", "\\bmigration\\b"],
-				"pathPatterns": ["**/migrations/**", "**/*.sql", "**/db/**", "**/wrangler.toml"],
+				"pathPatterns": ["**/migrations/**", "**/*.sql", "**/db/**"],
 				"intentPatterns": [
 					"(?:create|add|run).*(?:migration|query|table)",
 					"(?:cache|store|fetch).*(?:data|value|key)"
 				],
 				"contentPatterns": ["D1Database", "KVNamespace", "env\\.DB", "env\\.KV", "prepared\\("]
 			},
-			"relatedSkills": ["ct-rust-wasm-patterns"]
+			"relatedSkills": ["ct-cloudflare-workers", "ct-rust-wasm-patterns"]
 		}
 	}
 }
