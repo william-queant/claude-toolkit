@@ -89,7 +89,7 @@ export const SKILL_EVAL_COMMAND = `${TOOLKIT_HOOK_MARKER}skill-eval\nnode "\${CL
 /** The fs-only helper the PostToolUse hooks call (core/hooks/hook-input.cjs). */
 const HOOK_INPUT = 'node "$CLAUDE_PROJECT_DIR/.claude/hooks/hook-input.cjs"';
 
-/** Every PostToolUse hook starts here: read the edited file; a leading "-" never becomes an option. */
+/** Every hook that reads the edited file starts here; a leading "-" never becomes an option. */
 const PREAMBLE = [`f="$(${HOOK_INPUT} path)"`, 'case "$f" in -*) f="./$f";; esac'];
 
 /**
@@ -138,6 +138,8 @@ export function buildBranchGuard(git: GitConfig = {}): string | null {
 	return [
 		`${TOOLKIT_HOOK_MARKER}protect-branch`,
 		...PREAMBLE,
+		// An older helper does not normalise: never let a "." or ".." path walk out of the checkout.
+		'case "/$f/" in */../*|*/./*) f="";; esac',
 		"d=.",
 		'[ -n "$f" ] && d="$(dirname -- "$f")"',
 		// Git Bash's dirname turns C:/x into C:, a drive-relative path: keep the drive root instead.

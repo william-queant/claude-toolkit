@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.4 (2026-12-15)
+
+- fix(hooks): normalise the edited path before the branch guard walks it
+
 ## 0.18.3 (2026-12-15)
 
 - fix(hooks): judge the edited file's checkout in the protected-branch guard

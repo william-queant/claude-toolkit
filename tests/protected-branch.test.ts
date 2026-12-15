@@ -48,12 +48,21 @@ async function guardIn(dir: string, gitConfig?: GitConfig): Promise<string> {
 }
 
 function runGit(cwd: string, args: string[]): void {
-	const r = Bun.spawnSync([git as string, "-c", "user.email=t@t", "-c", "user.name=t", ...args], {
-		cwd,
-		env,
-		stdout: "pipe",
-		stderr: "pipe",
-	});
+	const r = Bun.spawnSync(
+		[
+			git as string,
+			"-c",
+			"user.email=t@t",
+			"-c",
+			"user.name=t",
+			"-c",
+			"commit.gpgsign=false",
+			"-c",
+			"core.hooksPath=",
+			...args,
+		],
+		{ cwd, env, stdout: "pipe", stderr: "pipe" },
+	);
 	if (r.exitCode !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr.toString()}`);
 }
 
@@ -174,6 +183,60 @@ describe.skipIf(!canRunGuard)("the guard judges the edited file's checkout", () 
 					expect(run(project, stdin)).toEqual(everyShell(2));
 					expect(run(tree, stdin)).toEqual(everyShell(0));
 				}
+			});
+		},
+		SLOW,
+	);
+
+	test(
+		"a path with .. cannot walk out of the checkout",
+		async () => {
+			await withRoot(async (root) => {
+				const project = await makeRepo(join(root, "project"), "main");
+				const run = await guardRunner(root, project);
+				// join() would normalise the ".." away
+				const sneaky = `${root}/nonexistent/../project/README.md`;
+				expect(run(root, editOf(sneaky))).toEqual(everyShell(2));
+			});
+		},
+		SLOW,
+	);
+
+	test(
+		"without the helper the guard judges the working directory",
+		async () => {
+			await withRoot(async (root) => {
+				const { project, tree } = await checkoutWithWorktree(root);
+				const run = await guardRunner(root, project);
+				await rm(join(project, ".claude", "hooks", "hook-input.cjs"));
+				const edit = editOf(join(project, "README.md"));
+				expect(run(project, edit)).toEqual(everyShell(2));
+				expect(run(tree, edit)).toEqual(everyShell(0));
+			});
+		},
+		SLOW,
+	);
+
+	test(
+		"a checkout whose path contains a space is blocked on main",
+		async () => {
+			await withRoot(async (root) => {
+				const project = await makeRepo(join(root, "my project"), "main");
+				const run = await guardRunner(root, project);
+				expect(run(root, editOf(join(project, "src", "a.ts")))).toEqual(everyShell(2));
+			});
+		},
+		SLOW,
+	);
+
+	test(
+		"a detached HEAD is allowed",
+		async () => {
+			await withRoot(async (root) => {
+				const project = await makeRepo(join(root, "project"), "main");
+				runGit(project, ["checkout", "-q", "--detach"]);
+				const run = await guardRunner(root, project);
+				expect(run(project, editOf(join(project, "README.md")))).toEqual(everyShell(0));
 			});
 		},
 		SLOW,

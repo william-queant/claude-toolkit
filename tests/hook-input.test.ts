@@ -33,6 +33,13 @@ describe("path", () => {
 		expect(filePathFrom(edit("/repo/we\\ird.ts"), "linux")).toBe("/repo/we\\ird.ts");
 	});
 
+	test("resolves . and .. textually, without touching the filesystem", () => {
+		expect(filePathFrom(edit("/tmp/nope/../repo/README.md"), "linux")).toBe("/tmp/repo/README.md");
+		expect(filePathFrom(edit("/repo/./src//a.ts"), "linux")).toBe("/repo/src/a.ts");
+		expect(filePathFrom(edit("C:\\a\\..\\b\\x.ts"), "win32")).toBe("C:/b/x.ts");
+		expect(filePathFrom(edit("../x.ts"), "linux")).toBe("../x.ts");
+	});
+
 	test.each([
 		["not json"],
 		[""],
