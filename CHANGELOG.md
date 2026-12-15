@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.1 (2026-12-15)
+
+- fix(cloudflare): harden the workers skill's Access, secrets and test advice
+
 ## 0.20.0 (2026-12-15)
 
 - feat(cloudflare): add the ct-cloudflare-workers skill

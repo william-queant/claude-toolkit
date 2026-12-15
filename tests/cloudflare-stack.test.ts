@@ -53,6 +53,13 @@ describe("ct-cloudflare-workers", () => {
 		"put a new wrangler secret for staging",
 		"edit apps/api/wrangler.jsonc",
 		"set up a Hono router",
+		"fix worker-configuration.d.ts",
+		"bump the compatibility_date",
+		"what does workers.dev do here",
+		"set up cloudflare access for the api",
+		"ship the new worker",
+		"deploy with wrangler",
+		"why does import { env } from 'cloudflare:workers' fail",
 	])("%p suggests it", async (prompt) => {
 		expect(await suggested(prompt)).toContain("ct-cloudflare-workers");
 	});
@@ -61,6 +68,8 @@ describe("ct-cloudflare-workers", () => {
 		"refresh the access token",
 		"move image decoding into a web worker",
 		"add a data binding to the form",
+		"deploy the web worker change",
+		"publish the service worker for offline caching",
 	])("%p does not suggest it", async (prompt) => {
 		expect(await suggested(prompt)).not.toContain("ct-cloudflare-workers");
 	});

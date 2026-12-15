@@ -15,7 +15,14 @@
 			"priority": 7,
 			"triggers": {
 				"keywords": ["wrangler", "hono", "workers.dev", "compatibility_date"],
-				"keywordPatterns": ["\\bwrangler\\b", "\\bcloudflare\\s+workers?\\b", "\\bhono\\b"],
+				"keywordPatterns": [
+					"\\bwrangler\\b",
+					"\\bcloudflare\\s+workers?\\b",
+					"\\bhono\\b",
+					"\\bworkers\\.dev\\b",
+					"\\bcompatibility_date\\b",
+					"\\bcloudflare\\s+access\\b"
+				],
 				"pathPatterns": [
 					"**/wrangler.jsonc",
 					"**/wrangler.json",
@@ -23,7 +30,7 @@
 					"**/worker-configuration.d.ts"
 				],
 				"intentPatterns": [
-					"(?:deploy|publish|ship)\\b.*\\b(?:worker|wrangler)\\b",
+					"(?:deploy|publish|ship)\\b.*\\b(?:(?<!(?:web|service|shared)\\s)workers?|wrangler)\\b",
 					"(?:add|create|configure|declare)\\b.*\\b(?:d1|kv|r2|queues?|hyperdrive|ai|service|durable object)\\s+bindings?\\b",
 					"(?:add|set|put|rotate)\\b.*\\bsecrets?\\b.*\\b(?:worker|wrangler)\\b",
 					"(?:add|create|configure)\\b.*\\b(?:staging|production|preview)\\s+env(?:ironment)?\\b.*\\b(?:worker|wrangler)\\b"
@@ -33,7 +40,7 @@
 					"new Hono",
 					"Cf-Access-Jwt-Assertion",
 					"ctx\\.waitUntil",
-					"from \"cloudflare:"
+					"from [\"']cloudflare:"
 				]
 			},
 			"relatedSkills": ["ct-cloudflare-d1-kv", "ct-rust-wasm-patterns"]

@@ -1,6 +1,6 @@
 ---
 name: ct-cloudflare-workers
-description: Cloudflare Workers with Wrangler -- configuration, entry point, generated types, secrets, environments, Cloudflare Access, runtime rules and tests. Use when writing or configuring a Worker, adding a binding, a secret or an environment, or deploying with wrangler
+description: Cloudflare Workers with Wrangler -- configuration, entry point, generated types, secrets, environments, Cloudflare Access, runtime rules and tests. Use when writing or configuring a Worker, adding a binding, a secret or an environment, or deploying with wrangler, protecting it with Cloudflare Access, or routing with Hono
 ---
 
 # Cloudflare Workers
@@ -19,7 +19,7 @@ New projects use `wrangler.jsonc`. `wrangler.toml` still works; keep one format 
   "name": "api",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat"], // only if a dependency needs Node built-ins
   "d1_databases": [{ "binding": "DB", "database_name": "api", "database_id": "<id>" }],
   "kv_namespaces": [{ "binding": "CACHE", "id": "<id>" }]
 }
@@ -84,11 +84,11 @@ export default app;
 ## Secrets
 
 ```bash
-wrangler secret put STRIPE_KEY                 # prompts for the value: never pass it on the command line
+wrangler secret put STRIPE_KEY                 # prompts for the value (never pass it on the command line); deploys a new version at once
 wrangler secret put STRIPE_KEY --env staging   # each environment has its own secrets
 ```
 
-- Local values go in `.dev.vars` (gitignored), one `NAME=value` per line.
+- Local values go in `.dev.vars` or `.env` (not both: when `.dev.vars` exists Wrangler ignores `.env`), one `NAME=value` per line. Gitignore `.dev.vars*` and `.env*`.
 - Never put a secret in `vars`: `vars` are plain text in the config and in the dashboard.
 - Declare required secret names under `secrets.required`, so the generated `Env` includes them without depending on a local `.dev.vars`:
 
@@ -111,13 +111,13 @@ wrangler secret put STRIPE_KEY --env staging   # each environment has its own se
 }
 ```
 
-- Bindings and `vars` are not inherited from the top level: each `env.<name>` block declares its own D1, KV, R2, queue and other bindings.
+- Bindings, `vars` and `secrets` are not inherited from the top level: each `env.<name>` block declares its own D1, KV, R2, queue and other bindings, and its own `secrets.required`.
 - Deploy an environment with `wrangler deploy --env production`. Without `--env` (or `CLOUDFLARE_ENV`), Wrangler deploys the top-level Worker.
 - `wrangler deploy`, `wrangler secret put` and every `--remote` command act on the real account: run them only when the user asks.
 
 ## Cloudflare Access (when used)
 
-Access puts a login in front of a hostname and forwards each allowed request with a signed JWT in the `Cf-Access-Jwt-Assertion` header. The header's presence proves nothing: verify it.
+Access puts a login in front of a hostname and forwards each allowed request with a signed JWT in the `Cf-Access-Jwt-Assertion` header. The header's presence proves nothing: check `ctx.access` or verify the JWT.
 
 ```typescript
 import { createRemoteJWKSet, jwtVerify } from "jose";
@@ -135,6 +135,8 @@ async function verifyAccess(request: Request, env: Env) {
 
 - `audience` is the Access application's AUD tag. A check of the signature alone accepts tokens minted for any application of the team.
 - Machine callers use service tokens (`CF-Access-Client-Id` and `CF-Access-Client-Secret` headers). The Worker still verifies the JWT that Access forwards.
+- When Access fronts the Worker directly, prefer `ctx.access`: it is `undefined` unless Access authenticated the request. Reject when `ctx.access?.aud !== env.ACCESS_AUD`. It is not passed through Service Bindings or RPC, nor to a Worker behind Static Assets: verify the JWT there. Locally, set `"access": { "dev": { "aud": "<aud>" } }` in the Wrangler config.
+- Prefer Worker-level Access (an Access application with a `worker` destination): it covers routes, Custom Domains, `workers.dev` and preview URLs. It rejects WebSocket upgrades with a 403; use hostname-based Access for those.
 - Hostname-based Access protects only that hostname. `workers.dev` and preview URLs bypass it, so turn both off for a Worker protected that way:
 
 ```jsonc
@@ -157,17 +159,19 @@ async function verifyAccess(request: Request, env: Env) {
 ```typescript
 import { getPlatformProxy } from "wrangler";
 
-const { env, dispose } = await getPlatformProxy<Env>({ configPath: "wrangler.jsonc", persist: false });
+const { env, dispose } = await getPlatformProxy<Env>({ configPath: "wrangler.jsonc", persist: false, remoteBindings: false });
 // run the code under test with env, then:
 await dispose();
 ```
+
+- Pass `remoteBindings: false` in tests so no binding reaches the real account: `getPlatformProxy` and the plugin's `cloudflareTest()` both default it to `true`.
 
 - A test file that mixes Workers types with Node's `fileURLToPath` must import `URL` from `node:url`: the Workers `URL` type does not satisfy Node's signature.
 
 ## Anti-Patterns
 
 1. **Hand-written `Env`** -- it drifts from the config; run `wrangler types`.
-2. **Secrets in `vars` or in code** -- use `wrangler secret put` and `.dev.vars`.
+2. **Secrets in `vars` or in code** -- use `wrangler secret put` and `.dev.vars` or `.env`.
 3. **Assuming environments inherit bindings** -- declare them in every `env.<name>` block.
 4. **Trusting the Access header without verifying it** -- verify signature, issuer and audience.
 5. **`workers.dev` or preview URLs left on behind hostname-based Access** -- they bypass it.
