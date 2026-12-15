@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.4 (2026-12-15)
+
+- fix(config): drop the deprecated recommended flag from the Biome template
+
 ## 0.22.3 (2026-12-15)
 
 - fix(detect): keep JSONC stripping linear, follow Wrangler's config precedence and never throw on odd workspaces

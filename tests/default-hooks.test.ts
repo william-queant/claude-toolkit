@@ -33,6 +33,12 @@ test("the Biome template leaves Markdown alone, and this repo inherits that", as
 	expect(repo.markdown).toBeUndefined();
 });
 
+test("the Biome template sets neither recommended nor preset, so it loads on Biome 2.0 to 2.4 and prints no deprecation notice", async () => {
+	const base = JSON.parse(await readFile(fromRoot("templates/configs/biome.base.json"), "utf8"));
+	expect(base.linter.rules).not.toHaveProperty("recommended");
+	expect(base.linter.rules).not.toHaveProperty("preset");
+});
+
 test("the config template and the defineConfig example use the same defaults", async () => {
 	const template = await readFile(fromRoot("templates/claude-toolkit.config.ts"), "utf8");
 	for (const [key, value] of Object.entries(DEFAULT_HOOKS)) {
