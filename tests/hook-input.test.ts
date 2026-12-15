@@ -38,6 +38,8 @@ describe("path", () => {
 		expect(filePathFrom(edit("/repo/./src//a.ts"), "linux")).toBe("/repo/src/a.ts");
 		expect(filePathFrom(edit("C:\\a\\..\\b\\x.ts"), "win32")).toBe("C:/b/x.ts");
 		expect(filePathFrom(edit("../x.ts"), "linux")).toBe("../x.ts");
+		expect(filePathFrom(edit("\\\\srv\\share\\a.ts"), "win32")).toBe("//srv/share/a.ts");
+		expect(filePathFrom(edit("C:\\a\\..\\..\\x.ts"), "win32")).toBe("C:/x.ts");
 	});
 
 	test.each([

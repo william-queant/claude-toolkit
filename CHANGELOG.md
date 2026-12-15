@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.5 (2026-12-15)
+
+- fix(hooks): keep UNC paths when normalising the edited path
+
 ## 0.18.4 (2026-12-15)
 
 - fix(hooks): normalise the edited path before the branch guard walks it
