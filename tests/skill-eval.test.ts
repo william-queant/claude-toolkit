@@ -1,6 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { generate } from "../src/generator.ts";
 
 const require = createRequire(import.meta.url);
 const engine = require("../core/hooks/skill-eval.cjs");
@@ -62,6 +67,43 @@ describe("extractFilePaths (F08, F22, F23, F37, F09)", () => {
 
 	test("still detects .css.ts via the .ts branch (F37 dead-code removal)", () => {
 		expect(extractFilePaths("check src/app/theme.css.ts")).toEqual(["src/app/theme.css.ts"]);
+	});
+
+	test.each([
+		["edit wrangler.jsonc now", "wrangler.jsonc"],
+		["edit apps/api/wrangler.jsonc", "apps/api/wrangler.jsonc"],
+		["edit migrations/0001_init.sql", "migrations/0001_init.sql"],
+		["open public/index.html", "public/index.html"],
+		["see scripts/build.mjs", "scripts/build.mjs"],
+		["see scripts/build.cjs", "scripts/build.cjs"],
+		["see scripts/build.mts", "scripts/build.mts"],
+		["see scripts/build.cts", "scripts/build.cts"],
+	])("detects %p", (prompt, path) => {
+		expect(extractFilePaths(prompt)).toEqual([path]);
+	});
+
+	test("does NOT extract domains, abbreviations or versions as paths", () => {
+		expect(extractFilePaths("deploy to my-app.workers.dev, e.g. v1.2 on example.com")).toEqual([]);
+	});
+
+	test("recognises the extension of every stack path rule", () => {
+		const stacksDir = fileURLToPath(new URL("../stacks", import.meta.url));
+		const samples = new Map<string, string>();
+		for (const stack of readdirSync(stacksDir)) {
+			const manifest = JSON.parse(readFileSync(join(stacksDir, stack, "stack.json"), "utf8"));
+			for (const skill of Object.values<{ triggers?: { pathPatterns?: string[] } }>(
+				manifest.skillRules ?? {},
+			)) {
+				for (const glob of skill.triggers?.pathPatterns ?? []) {
+					const ext = glob.match(/\.([A-Za-z0-9]+)$/)?.[1];
+					if (ext) samples.set(glob, glob.replace(/^\*\*\//, "").replace(/\*/g, "sample"));
+				}
+			}
+		}
+		expect(samples.size).toBeGreaterThan(0);
+		for (const [glob, sample] of samples) {
+			expect(extractFilePaths(`edit ${sample}`), glob).toContain(sample);
+		}
 	});
 
 	test("caps input length so a path past the cap is ignored (F09)", () => {
@@ -285,5 +327,32 @@ describe("advisory output (B5)", () => {
 				expect([phrase, out.includes(phrase)]).toEqual([phrase, false]);
 			}
 		}
+	});
+});
+
+describe("path rules fire from a prompt (generated cloudflare rules)", () => {
+	let dir = "";
+	beforeAll(async () => {
+		dir = await mkdtemp(join(tmpdir(), "ct-skill-eval-"));
+		await generate(
+			dir,
+			{ stacks: ["cloudflare"], packageManager: "bun" },
+			{ quiet: true, scaffold: false },
+		);
+	});
+	afterAll(async () => {
+		await rm(dir, { recursive: true, force: true });
+	});
+
+	test("a wrangler.jsonc path matches by path, not only by the wrangler keyword", () => {
+		const rules = JSON.parse(
+			readFileSync(join(dir, ".claude", "hooks", "skill-rules.json"), "utf8"),
+		);
+		const out: string = evaluate("edit apps/api/wrangler.jsonc", {
+			rules,
+			skillsDir: join(dir, ".claude", "skills"),
+		});
+		expect(out).toContain("ct-cloudflare-workers");
+		expect(out).toContain('path "apps/api/wrangler.jsonc"');
 	});
 });

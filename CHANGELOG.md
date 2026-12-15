@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.4 (2026-12-15)
+
+- fix(skill-eval): recognise .jsonc, .sql, .html and .mjs/.cjs/.mts/.cts paths in prompts
+
 ## 0.20.3 (2026-12-15)
 
 - fix(cloudflare): make clear what ctx.access does not reach

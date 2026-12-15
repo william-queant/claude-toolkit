@@ -56,7 +56,7 @@ function extractFilePaths(prompt) {
 	// Match explicit paths with extensions. Negative lookbehind lets a candidate start
 	// after any non-path delimiter — "(", ",", ":", "=", whitespace, quotes, or BOL.
 	const extensionPattern =
-		/(?<![\w\-./])([\w\-./]+\.(?:[tj]sx?|json|gql|ya?ml|md|sh|rs|proto|toml|wasm))\b/gi;
+		/(?<![\w\-./])([\w\-./]+\.(?:[tj]sx?|[cm][tj]s|jsonc?|gql|ya?ml|md|sh|rs|proto|toml|wasm|sql|html?))\b/gi;
 	for (const match of text.matchAll(extensionPattern)) {
 		paths.add(match[1]);
 	}
