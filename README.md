@@ -106,10 +106,11 @@ Detected stacks:
   solidjs    — found solid-js in root package.json
   vite       — found vite.config.ts
   cloudflare — found wrangler.jsonc (d1, kv)
+  esnext     — found ESNext target in the tsconfig.json this run scaffolds
 Created claude-toolkit.config.ts
   Scaffolded biome.json
   Scaffolded tsconfig.json
-Generated .claude/ with 3 stack(s) and 5 core skills
+Generated .claude/ with 4 stack(s) and 5 core skills
 Done.
 ```
 
@@ -133,7 +134,7 @@ Adding newly detected stacks to config:
 Updated claude-toolkit.config.ts
   Skipped biome.json (already exists)
   Skipped tsconfig.json (already exists)
-Generated .claude/ with 4 stack(s) and 5 core skills
+Generated .claude/ with 5 stack(s) and 5 core skills
 Done.
 ```
 
