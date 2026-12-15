@@ -65,7 +65,8 @@ function readPackageJson(dir: string): PackageJson | null {
 	const pkgPath = join(dir, "package.json");
 	if (!existsSync(pkgPath)) return null;
 	try {
-		return JSON.parse(readFileSync(pkgPath, "utf-8")) as PackageJson;
+		const parsed: unknown = JSON.parse(readFileSync(pkgPath, "utf-8"));
+		return isRecord(parsed) ? (parsed as PackageJson) : null;
 	} catch {
 		return null;
 	}
@@ -91,9 +92,13 @@ function resolveWorkspaceDirs(projectDir: string, rootPkg: PackageJson | null): 
 		if (typeof pattern !== "string") continue;
 		if (pattern.includes("*")) {
 			// Resolve a glob like "packages/*" or "apps/*" to concrete package dirs
-			const glob = new Bun.Glob(`${pattern}/package.json`);
-			for (const match of glob.scanSync({ cwd: projectDir, onlyFiles: true })) {
-				dirs.push(match.replace(/[/\\]package\.json$/, "").replace(/\\/g, "/"));
+			try {
+				const glob = new Bun.Glob(`${pattern}/package.json`);
+				for (const match of glob.scanSync({ cwd: projectDir, onlyFiles: true })) {
+					dirs.push(match.replace(/[/\\]package\.json$/, "").replace(/\\/g, "/"));
+				}
+			} catch {
+				// keep the directories found before an unreadable one
 			}
 		} else {
 			dirs.push(posix.normalize(pattern.replace(/\\/g, "/")).replace(/\/+$/, "") || ".");
@@ -105,6 +110,14 @@ function resolveWorkspaceDirs(projectDir: string, rootPkg: PackageJson | null): 
 function isDirectory(path: string): boolean {
 	try {
 		return statSync(path).isDirectory();
+	} catch {
+		return false;
+	}
+}
+
+function isFile(path: string): boolean {
+	try {
+		return statSync(path).isFile();
 	} catch {
 		return false;
 	}
@@ -133,7 +146,9 @@ function buildContext(projectDir: string): DetectContext {
 }
 
 function pkgHasDep(pkg: PackageJson, name: string): boolean {
-	return name in (pkg.dependencies ?? {}) || name in (pkg.devDependencies ?? {});
+	return [pkg.dependencies, pkg.devDependencies].some(
+		(deps) => isRecord(deps) && Object.hasOwn(deps, name),
+	);
 }
 
 function pkgLabel(rel: string): string {
@@ -160,13 +175,21 @@ function findFile(ctx: DetectContext, name: string): string | null {
 	return null;
 }
 
+/** First file under `cwd` matching `pattern`, or null when there is none or `cwd` cannot be read. */
+function firstMatch(pattern: string, cwd: string): string | null {
+	try {
+		for (const match of new Bun.Glob(pattern).scanSync({ cwd, onlyFiles: true })) return match;
+		return null;
+	} catch {
+		return null;
+	}
+}
+
 /** First scan root containing a `${prefix}.*` config file (top-level only) */
 function findConfig(ctx: DetectContext, prefix: string): string | null {
 	for (const { rel, dir } of ctx.scanRoots) {
-		const glob = new Bun.Glob(`${prefix}.*`);
-		for (const match of glob.scanSync({ cwd: dir, onlyFiles: true })) {
-			return relPath(rel, match);
-		}
+		const match = firstMatch(`${prefix}.*`, dir);
+		if (match) return relPath(rel, match);
 	}
 	return null;
 }
@@ -174,17 +197,10 @@ function findConfig(ctx: DetectContext, prefix: string): string | null {
 /** Look for `*.proto` files directly in scan roots or under a conventional `proto/` dir */
 function findProtoFiles(ctx: DetectContext): string | null {
 	for (const { rel, dir } of ctx.scanRoots) {
-		const direct = new Bun.Glob("*.proto");
-		for (const match of direct.scanSync({ cwd: dir, onlyFiles: true })) {
-			return relPath(rel, match);
-		}
-		const protoDir = join(dir, "proto");
-		if (existsSync(protoDir)) {
-			const nested = new Bun.Glob("**/*.proto");
-			for (const match of nested.scanSync({ cwd: protoDir, onlyFiles: true })) {
-				return relPath(rel, `proto/${match}`);
-			}
-		}
+		const direct = firstMatch("*.proto", dir);
+		if (direct) return relPath(rel, direct);
+		const nested = firstMatch("**/*.proto", join(dir, "proto"));
+		if (nested) return relPath(rel, `proto/${nested}`);
 	}
 	return null;
 }
@@ -250,18 +266,20 @@ function readWranglerConfig(path: string): Record<string, unknown> | null {
 	}
 }
 
-const EXPORT_LABELS = new Map([
+const EXPORT_LABELS = new Map<unknown, string>([
 	["durable-object", "durable-objects"],
 	["workflow", "workflows"],
 ]);
+
+const LIVE_EXPORT_STATES = new Set<unknown>([undefined, "created", "expecting-transfer"]);
 
 /** Labels of the Durable Objects and Workflows an `exports` map declares; retired classes do not count. */
 function exportLabels(block: Record<string, unknown>): string[] {
 	if (!isRecord(block.exports)) return [];
 	return Object.values(block.exports)
 		.filter(isRecord)
-		.filter((entry) => entry.state === undefined || entry.state === "created")
-		.flatMap((entry) => EXPORT_LABELS.get(String(entry.type)) ?? []);
+		.filter((entry) => LIVE_EXPORT_STATES.has(entry.state))
+		.flatMap((entry) => EXPORT_LABELS.get(entry.type) ?? []);
 }
 
 /** Labels of the binding kinds declared at the top level, in `env.<name>` blocks or in their `previews`. */
@@ -280,7 +298,7 @@ function bindingLabels(config: Record<string, unknown>): string[] {
 function findWranglerConfigs(ctx: DetectContext): string[] {
 	return ctx.scanRoots
 		.flatMap(({ rel, dir }) => {
-			const name = WRANGLER_CONFIGS.find((candidate) => existsSync(join(dir, candidate)));
+			const name = WRANGLER_CONFIGS.find((candidate) => isFile(join(dir, candidate)));
 			return name ? [relPath(rel, name)] : [];
 		})
 		.sort();
@@ -307,7 +325,7 @@ function tsconfigTargetsEsnext(ctx: DetectContext): string | null {
 /** Whether a package.json's engines.node floor is >= `major` (first integer in the range). */
 function enginesNodeAtLeast(pkg: PackageJson, major: number): boolean {
 	const range = pkg.engines?.node;
-	if (!range) return false;
+	if (typeof range !== "string") return false;
 	const m = range.match(/(\d+)/);
 	return m ? Number(m[1]) >= major : false;
 }
@@ -318,11 +336,8 @@ function findMjs(ctx: DetectContext): string | null {
 	for (const { rel, dir } of ctx.scanRoots) {
 		for (const sub of subs) {
 			const searchDir = sub ? join(dir, sub) : dir;
-			if (!existsSync(searchDir)) continue;
-			const glob = new Bun.Glob("*.mjs"); // non-recursive: never descends into node_modules
-			for (const match of glob.scanSync({ cwd: searchDir, onlyFiles: true })) {
-				return relPath(rel, sub ? `${sub}/${match}` : match);
-			}
+			const match = firstMatch("*.mjs", searchDir); // non-recursive: never descends into node_modules
+			if (match) return relPath(rel, sub ? `${sub}/${match}` : match);
 		}
 	}
 	return null;
@@ -457,8 +472,12 @@ export function detectStacks(projectDir: string): DetectedStack[] {
 	const ctx = buildContext(projectDir);
 	const detected: DetectedStack[] = [];
 	for (const detector of DETECTORS) {
-		const result = detector.detect(ctx);
-		if (result) detected.push(result);
+		try {
+			const result = detector.detect(ctx);
+			if (result) detected.push(result);
+		} catch {
+			// a failing detector skips only itself
+		}
 	}
 	return detected;
 }

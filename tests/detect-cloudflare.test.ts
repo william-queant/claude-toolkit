@@ -243,7 +243,14 @@ test("detection survives a missing workspace directory and odd entries", async (
 		"package.json": JSON.stringify({
 			workspaces: ["packages/missing", 42, null, { a: 1 }, "apps/api"],
 			devDependencies: { vite: "^5" },
+			dependencies: "x",
+			engines: { node: 20 },
 		}),
+		src: "not a directory",
+		proto: "not a directory",
+		bin: "",
+		scripts: "",
+		"exports.json": "",
 		...workerFiles,
 	});
 	expect(found).toEqual({
@@ -256,6 +263,52 @@ test("detection survives a missing workspace directory and odd entries", async (
 			await cloudflareIn({ "package.json": JSON.stringify({ workspaces }), "wrangler.json": "{}" }),
 		).toEqual({ name: "cloudflare", reason: "found wrangler.json" });
 	}
+});
+
+test("a malformed package.json or exports type never stops detection", async () => {
+	for (const pkg of ['"x"', "null", "[1]", '{ "dependencies": 3, "devDependencies": [] }']) {
+		expect(await cloudflareIn({ "package.json": pkg, "wrangler.json": "{}" })).toEqual({
+			name: "cloudflare",
+			reason: "found wrangler.json",
+		});
+	}
+	const odd = JSON.stringify({
+		exports: { A: { type: { toString: 1 } }, B: { type: ["workflow"] } },
+	});
+	expect(await cloudflareIn({ "wrangler.json": odd })).toEqual({
+		name: "cloudflare",
+		reason: "found wrangler.json",
+	});
+});
+
+test("an export expecting a transfer is live; renamed and transferred ones are not", async () => {
+	const live = JSON.stringify({
+		exports: { A: { type: "durable-object", state: "expecting-transfer", storage: "sqlite" } },
+	});
+	expect(await cloudflareIn({ "wrangler.json": live })).toEqual({
+		name: "cloudflare",
+		reason: "found wrangler.json (durable-objects)",
+		bindings: ["durable-objects"],
+	});
+	const gone = JSON.stringify({
+		exports: {
+			A: { type: "durable-object", state: "renamed", renamed_to: "B" },
+			C: { type: "durable-object", state: "transferred", transferred_to: "other" },
+		},
+	});
+	expect(await cloudflareIn({ "wrangler.json": gone })).toEqual({
+		name: "cloudflare",
+		reason: "found wrangler.json",
+	});
+});
+
+test("a directory named like a Wrangler config does not hide the real one", async () => {
+	expect(
+		await cloudflareIn({
+			"wrangler.json/keep": "",
+			"wrangler.toml": '[[d1_databases]]\nbinding = "DB"\n',
+		}),
+	).toEqual({ name: "cloudflare", reason: "found wrangler.toml (d1)", bindings: ["d1"] });
 });
 
 test("a workspace glob never reads a Wrangler config inside node_modules", async () => {

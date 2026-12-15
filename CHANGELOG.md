@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.5 (2026-12-15)
+
+- fix(detect): never throw on unreadable or odd entries
+
 ## 0.22.4 (2026-12-15)
 
 - fix(config): drop the deprecated recommended flag from the Biome template
