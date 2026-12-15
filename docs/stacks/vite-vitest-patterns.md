@@ -4,7 +4,7 @@
 
 **Type:** Stack Skill (requires `vite` stack)
 **Source:** [`stacks/vite/skills/ct-vite-vitest-patterns/SKILL.md`](../../stacks/vite/skills/ct-vite-vitest-patterns/SKILL.md)
-**Directory Mappings:** `vite.config.ts`, `vitest.config.ts`, `src/**/*.test.ts`, `tests/`
+**Path Mappings:** `vite.config.ts`, `vitest.config.ts`, `src/**/*.test.ts`, `tests/`
 **File Extensions:** `.test.ts`, `.test.tsx`, `.spec.ts`, `.spec.tsx`
 
 ## Overview

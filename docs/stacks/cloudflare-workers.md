@@ -4,7 +4,7 @@
 
 **Type:** Stack Skill (requires `cloudflare` stack)
 **Source:** [`stacks/cloudflare/skills/ct-cloudflare-workers/SKILL.md`](../../stacks/cloudflare/skills/ct-cloudflare-workers/SKILL.md)
-**Directory Mappings:** `wrangler.jsonc`, `wrangler.json`, `wrangler.toml`
+**Path Mappings:** `wrangler.jsonc`, `wrangler.json`, `wrangler.toml`
 **File Extensions:** _(none — keyed on config files and content)_
 
 ## Overview

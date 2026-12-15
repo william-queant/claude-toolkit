@@ -419,6 +419,7 @@ if (require.main === module) {
 
 module.exports = {
 	matchesGlob,
+	boundGaps,
 	matchesPattern,
 	extractFilePaths,
 	matchDirectoryMapping,

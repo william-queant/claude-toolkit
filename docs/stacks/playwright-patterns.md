@@ -4,7 +4,7 @@
 
 **Type:** Stack Skill (requires `playwright` stack)
 **Source:** [`stacks/playwright/skills/ct-playwright-patterns/SKILL.md`](../../stacks/playwright/skills/ct-playwright-patterns/SKILL.md)
-**Directory Mappings:** `e2e/`, `playwright.config.ts`
+**Path Mappings:** `e2e/`, `playwright.config.ts`
 **File Extensions:** `.spec.ts`
 
 ## Overview

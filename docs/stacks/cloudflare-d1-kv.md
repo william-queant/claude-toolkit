@@ -4,7 +4,7 @@
 
 **Type:** Stack Skill (requires `cloudflare` stack)
 **Source:** [`stacks/cloudflare/skills/ct-cloudflare-d1-kv/SKILL.md`](../../stacks/cloudflare/skills/ct-cloudflare-d1-kv/SKILL.md)
-**Directory Mappings:** `src/db/`, `migrations/`
+**Path Mappings:** `src/db/`, `migrations/`
 **File Extensions:** `.sql`
 
 ## Overview

@@ -213,9 +213,7 @@ async function generateSkillRules(claudeDir: string, resolved: ResolvedConfig): 
 	for (const stackName of resolved.config.stacks) {
 		const stackJsonPath = join(TOOLKIT_ROOT, "stacks", stackName, "stack.json");
 		if (exists(stackJsonPath)) {
-			const pack = await readJson<StackPack & { skillRules?: Record<string, unknown> }>(
-				stackJsonPath,
-			);
+			const pack = await readJson<StackPack>(stackJsonPath);
 			if (pack.skillRules) {
 				Object.assign(rules, pack.skillRules);
 			}

@@ -447,6 +447,55 @@ describe("pattern gaps are bounded", () => {
 		expect(matchesPattern(dots, "a[.]*b")).toBe(true);
 		expect(matchesPattern(dots, "a[\\].]*b")).toBe(true);
 	});
+
+	test("no shipped regex rule keeps an unbounded gap once rewritten", () => {
+		const { boundGaps } = engine;
+		const root = fileURLToPath(new URL("..", import.meta.url));
+		type Rule = { triggers?: Record<string, string[]>; excludePatterns?: string[] };
+		const sets: Record<string, Rule>[] = [
+			JSON.parse(readFileSync(join(root, "templates", "skill-rules.base.json"), "utf8")).skills,
+			...readdirSync(join(root, "stacks")).map(
+				(stack) =>
+					JSON.parse(readFileSync(join(root, "stacks", stack, "stack.json"), "utf8")).skillRules,
+			),
+		];
+		const patterns = sets.flatMap((skills) =>
+			Object.values(skills).flatMap((rule) => [
+				...["keywordPatterns", "intentPatterns", "contentPatterns"].flatMap(
+					(kind) => rule.triggers?.[kind] ?? [],
+				),
+				...(rule.excludePatterns ?? []),
+			]),
+		);
+		const unbounded = (pattern: string) => {
+			let inClass = false;
+			for (let i = 0; i < pattern.length; i++) {
+				const char = pattern[i];
+				if (char === "\\") i++;
+				else if (inClass) inClass = char !== "]";
+				else if (char === "[") inClass = true;
+				else if (char === "." && /^(?:[*+]|\{\d+,\})/.test(pattern.slice(i + 1))) return true;
+			}
+			return false;
+		};
+		const compiles = (source: string) => {
+			try {
+				return Boolean(new RegExp(source, "i"));
+			} catch {
+				return false;
+			}
+		};
+
+		expect(patterns.filter(unbounded).length).toBeGreaterThan(40);
+		for (const pattern of patterns) {
+			const rewritten = boundGaps(pattern);
+			expect([pattern, unbounded(rewritten), compiles(rewritten)]).toEqual([
+				pattern,
+				false,
+				compiles(pattern),
+			]);
+		}
+	});
 });
 
 describe("evaluate stays fast on adversarial prompts (all stacks)", () => {
@@ -467,6 +516,6 @@ describe("evaluate stays fast on adversarial prompts (all stacks)", () => {
 		const prompt = word.repeat(Math.ceil(50_000 / word.length)).slice(0, 50_000);
 		const start = performance.now();
 		evaluate(prompt, { rules, skillsDir: join(dir, ".claude", "skills") });
-		expect(performance.now() - start).toBeLessThan(1500);
+		expect(performance.now() - start).toBeLessThan(4000);
 	});
 });

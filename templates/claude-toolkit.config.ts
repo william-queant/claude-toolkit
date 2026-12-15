@@ -1,7 +1,7 @@
 import { defineConfig } from "claude-toolkit/config";
 
 export default defineConfig({
-	// Stack packs to activate — each adds skills, directory mappings, and hook rules
+	// Stack packs to activate — each adds skills (with their suggestion rules) and path mappings
 	stacks: [],
 
 	// Package manager used for install/run commands

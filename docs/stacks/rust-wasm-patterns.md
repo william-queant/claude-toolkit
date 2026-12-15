@@ -4,7 +4,7 @@
 
 **Type:** Stack Skill (requires `rust-wasm` stack)
 **Source:** [`stacks/rust-wasm/skills/ct-rust-wasm-patterns/SKILL.md`](../stacks/rust-wasm/skills/ct-rust-wasm-patterns/SKILL.md)
-**Directory Mappings:** `worker/`, `worker/src/`
+**Path Mappings:** `worker/`, `worker/src/`
 **File Extensions:** `.rs`, `.toml`
 
 ## Overview

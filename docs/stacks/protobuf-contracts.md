@@ -4,7 +4,7 @@
 
 **Type:** Stack Skill (requires `protobuf` stack)
 **Source:** [`stacks/protobuf/skills/ct-protobuf-contracts/SKILL.md`](../stacks/protobuf/skills/ct-protobuf-contracts/SKILL.md)
-**Directory Mappings:** `proto/`
+**Path Mappings:** `proto/`
 **File Extensions:** `.proto`
 
 ## Overview
