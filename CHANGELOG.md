@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.3 (2026-12-15)
+
+- fix(cloudflare): make clear what ctx.access does not reach
+
 ## 0.20.2 (2026-12-15)
 
 - fix(cloudflare): treat the Access audience tag as a var
