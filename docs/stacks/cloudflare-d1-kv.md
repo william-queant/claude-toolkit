@@ -40,14 +40,16 @@ wrangler d1 migrations apply DB --remote      # production: explicit confirmatio
 `--remote` changes the production database: the skill runs it only after a successful `--local` run and the user's explicit confirmation.
 
 - Without a TTY, drizzle-kit 0.31 exits 0 and writes nothing when a change needs its rename prompt. A CI drift check looks for "No schema changes, nothing to migrate" instead of trusting the exit code.
+- drizzle-kit 1.0 writes `migrations/<timestamp>_<name>/migration.sql`: set `migrations_dir` and `"migrations_pattern": "migrations/*/migration.sql"` on the binding, or Wrangler applies nothing. After `drizzle-kit up`, Wrangler sees applied migrations as pending.
+- Apply with Wrangler only: `drizzle-kit migrate` (its own `__drizzle_migrations` table) and `push` (no migration file) leave `d1_migrations` out of step.
 - `migrations apply` exits 0 when nothing is pending; scripts check for "No migrations to apply".
 - `migrations list --remote` creates the `d1_migrations` table when it is missing: it is not read-only.
 - With `env` blocks, add `--env <name>`: without it, `DB` is the top-level binding.
 
 ## Operations and tests
 
-- Time Travel (`wrangler d1 time-travel info|restore`) restores to any minute of the retention window, on explicit request only. `wrangler d1 export --remote` writes a SQL backup.
-- `getPlatformProxy({ configPath, persist: false, remoteBindings: false })` gives Node-based tests a throwaway local D1; `@cloudflare/vitest-plugin` applies migrations with `readD1Migrations` and `applyD1Migrations`.
+- Time Travel (`wrangler d1 time-travel info|restore`) restores to any minute of the retention window, on explicit request only. `wrangler d1 export --remote` writes a SQL backup; it blocks other queries while it runs, so explicit request only.
+- `getPlatformProxy({ configPath, persist: false, remoteBindings: false })` gives Node-based tests a throwaway local D1 but no migration helper; `@cloudflare/vitest-plugin` applies migrations with `readD1Migrations` and `applyD1Migrations`.
 - Database size, queries per invocation, bound parameters and statement length are limited: check the current numbers on Cloudflare's D1 limits page.
 
 ## KV, Hyperdrive and performance

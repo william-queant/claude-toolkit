@@ -60,11 +60,11 @@
 					"drizzle",
 					"drizzle-kit"
 				],
-				"keywordPatterns": ["\\bd1\\b", "\\bkv\\b", "\\bmigration\\b"],
+				"keywordPatterns": ["\\bd1\\b", "\\bkv\\b", "\\bmigrations?\\b", "\\bdrizzle\\b"],
 				"pathPatterns": ["**/migrations/**", "**/*.sql", "**/db/**", "**/drizzle.config.ts"],
 				"intentPatterns": [
 					"(?:create|add|run).*(?:migration|query|table)",
-					"(?:cache|store|fetch).*(?:data|value|key)"
+					"\\b(?:cache|store|save|put)\\b.*\\b(?:in|into|to|with|using)\\s+(?:the\\s+|a\\s+)?(?:workers\\s+)?(?:kv|cache\\s+api|caches\\.default)\\b"
 				],
 				"contentPatterns": [
 					"D1Database",

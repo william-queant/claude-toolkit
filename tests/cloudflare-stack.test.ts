@@ -87,6 +87,8 @@ describe("ct-cloudflare-d1-kv", () => {
 			"No schema changes, nothing to migrate",
 			"No migrations to apply",
 			"getPlatformProxy",
+			"remoteBindings: false",
+			"migrations_pattern",
 		]) {
 			expect([text, skill.includes(text)]).toEqual([text, true]);
 		}
@@ -99,14 +101,24 @@ describe("ct-cloudflare-d1-kv", () => {
 		"open drizzle.config.ts",
 		'sqliteTable("users", {})',
 		'db.prepare("SELECT 1")',
+		"rename the email column in the drizzle schema",
+		"update the drizzle schema",
+		"set up drizzle for the worker",
+		"apply migrations to production",
+		"cache the user profile in KV",
+		"store the session in kv",
+		"cache the response in the Cache API",
+		"cache the page with caches.default",
 	])("%p suggests it", async (prompt) => {
 		expect(await suggested(prompt)).toContain("ct-cloudflare-d1-kv");
 	});
 
-	test.each(["deploy with wrangler", "deploy the cloudflare worker with wrangler"])(
-		"%p leaves it to ct-cloudflare-workers",
-		async (prompt) => {
-			expect(await suggested(prompt)).not.toContain("ct-cloudflare-d1-kv");
-		},
-	);
+	test.each([
+		"deploy with wrangler",
+		"deploy the cloudflare worker with wrangler",
+		"fetch the user data from the api",
+		"store the api key in a secret",
+	])("%p does not suggest it", async (prompt) => {
+		expect(await suggested(prompt)).not.toContain("ct-cloudflare-d1-kv");
+	});
 });

@@ -120,10 +120,14 @@ export default defineConfig({
 });
 ```
 
+drizzle-kit 1.0 writes `migrations/<timestamp>_<name>/migration.sql` instead. Wrangler skips that layout, printing "No migrations to apply" and exiting 0, until the D1 binding sets `"migrations_dir": "migrations"` and `"migrations_pattern": "migrations/*/migration.sql"` (`readD1Migrations` takes the same two as `migrationsDir` and `migrationsPattern`). `drizzle-kit up` renames migrations that already ran, so Wrangler lists them as pending and runs them again: check `wrangler d1 migrations list DB --local` and stop before any `--remote` apply.
+
 Without a TTY (CI, a hook, an agent's shell), drizzle-kit 0.31 exits 0 and writes nothing when a change needs its rename prompt (a renamed table or column). So:
 
 - When a change renames something, ask the user to run `drizzle-kit generate` in a terminal, or write the migration SQL by hand.
 - A CI drift check must not trust the exit code: run `drizzle-kit generate` and fail unless its output says "No schema changes, nothing to migrate".
+
+Apply with Wrangler only: `drizzle-kit migrate` records runs in its own `__drizzle_migrations` table and `push` writes no migration, so either leaves `d1_migrations` out of step.
 
 ## Migrations
 
@@ -149,7 +153,7 @@ wrangler d1 migrations apply DB --remote   # production: only after explicit con
 ## Operations
 
 - **Time Travel** restores a database to any minute of the retention window. `wrangler d1 time-travel info DB` shows the current bookmark; `wrangler d1 time-travel restore DB --timestamp=<time>` restores. A restore discards every write made after that point: run it only on the user's explicit request.
-- **Backups**: `wrangler d1 export DB --remote --output=backup.sql` writes the schema and the data as SQL.
+- **Backups**: `wrangler d1 export DB --remote --output=backup.sql` writes the schema and the data as SQL. A running export blocks every other query to the database, and Wrangler skips its own prompt in a non-interactive shell: run it only on the user's explicit request, and keep the file out of git.
 
 ## Testing
 
@@ -162,6 +166,8 @@ const { env, dispose } = await getPlatformProxy<Env>({ configPath: "wrangler.jso
 // apply the migrations to env.DB, run the test, then:
 await dispose();
 ```
+
+It has no migration helper: for tests that need the schema, prefer the Vitest plugin below.
 
 Under `@cloudflare/vitest-plugin`, `readD1Migrations` (in the Vitest config) and `applyD1Migrations` from `cloudflare:test` (in a setup file) apply the migrations folder. Miniflare 5 changed its constructor, so recipes that build a `Miniflare` instance the Miniflare 4 way break: prefer the two options above.
 
@@ -308,7 +314,7 @@ Smart Placement moves the isolate closer to your **back-end** (origin APIs, the 
 { "placement": { "mode": "smart" } }
 ```
 
-It weighs everything the Worker talks to, D1 included. For read-heavy D1 traffic, read replication through the Sessions API also serves reads from a nearby replica. KV caches hot keys in the data center that reads them, so leave Smart Placement off for single-hop, KV-only, or static-heavy Workers.
+It measures whole-request duration, so D1 round trips count. For read-heavy D1 traffic, read replication through the Sessions API also serves reads from a nearby replica. KV caches hot keys in the data center that reads them, so leave Smart Placement off for single-hop, KV-only, or static-heavy Workers.
 
 ## Anti-Patterns
 
