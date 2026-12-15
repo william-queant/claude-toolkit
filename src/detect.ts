@@ -306,19 +306,20 @@ function findWranglerConfigs(ctx: DetectContext): string[] {
 }
 
 /**
- * First scan root whose tsconfig.json sets target/module/lib to ESNext or ES2022+.
- * Uses a lenient text scan because tsconfig files routinely carry comments and
- * trailing commas that would break JSON.parse.
+ * Whether tsconfig text sets target/module/lib to ESNext or ES2022+. A lenient text scan:
+ * tsconfig files routinely carry comments and trailing commas that would break JSON.parse.
  */
-function tsconfigTargetsEsnext(ctx: DetectContext): string | null {
+export function tsconfigTextTargetsEsnext(text: string): boolean {
 	const modern = /es(?:next|20(?:2[2-9]|[3-9]\d))/i; // ESNext or ES2022..ES2099
 	const keyValue = /"(?:target|module|lib)"\s*:\s*(?:"([^"]*)"|\[([^\]]*)\])/gi;
+	return [...text.matchAll(keyValue)].some((m) => modern.test(m[1] ?? m[2] ?? ""));
+}
+
+/** First scan root whose tsconfig.json targets ESNext or ES2022+. */
+function tsconfigTargetsEsnext(ctx: DetectContext): string | null {
 	for (const { rel, dir } of ctx.scanRoots) {
 		const text = readTextFile(join(dir, "tsconfig.json"));
-		if (!text) continue;
-		for (const m of text.matchAll(keyValue)) {
-			if (modern.test(m[1] ?? m[2] ?? "")) return relPath(rel, "tsconfig.json");
-		}
+		if (text && tsconfigTextTargetsEsnext(text)) return relPath(rel, "tsconfig.json");
 	}
 	return null;
 }

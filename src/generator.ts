@@ -1,5 +1,6 @@
 import { copyFile as fsCopyFile, readdir, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { tsconfigTextTargetsEsnext } from "./detect.js";
 import {
 	assertValidBranchNames,
 	assertValidHookCommands,
@@ -322,6 +323,16 @@ async function generateSettings(claudeDir: string, resolved: ResolvedConfig): Pr
 	});
 
 	await writeFileEnsureDir(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
+}
+
+/** Whether a bare run is about to scaffold a tsconfig.json that targets ESNext (none exists yet). */
+export async function willScaffoldEsnextTsconfig(projectDir: string): Promise<boolean> {
+	if (exists(join(projectDir, "tsconfig.json"))) return false;
+	const template = await readFile(
+		join(TOOLKIT_ROOT, "templates", "configs", "tsconfig.base.json"),
+		"utf-8",
+	);
+	return tsconfigTextTargetsEsnext(template);
 }
 
 /** Scaffold base config files (biome.json, tsconfig.json) into the project */

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.6 (2026-12-15)
+
+- fix(cli): count the scaffolded ESNext tsconfig in a new project's stacks
+
 ## 0.22.5 (2026-12-15)
 
 - fix(detect): never throw on unreadable or odd entries

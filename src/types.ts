@@ -67,7 +67,7 @@ export interface ClaudeToolkitConfig {
 	packageManager: "bun" | "npm" | "pnpm" | "yarn";
 	/** Hook automation config */
 	hooks?: HookConfig;
-	/** Directory → skill mappings (merged with stack defaults) */
+	/** Path → skill mappings, merged with stack defaults: a folder (`src/components`) or a glob (`src/components/*.tsx`), matched against paths named in a prompt */
 	directoryMappings?: Record<string, string>;
 	/** Git workflow config */
 	git?: GitConfig;

@@ -22,7 +22,12 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import { detectStacks } from "../src/detect.js";
-import { generate, readMarker, readToolkitVersion } from "../src/generator.js";
+import {
+	generate,
+	readMarker,
+	readToolkitVersion,
+	willScaffoldEsnextTsconfig,
+} from "../src/generator.js";
 import { DEFAULT_HOOKS } from "../src/hook-commands.js";
 import { buildRefreshHint, inferPackageManager, LOCKFILE_NAMES } from "../src/refresh-hint.js";
 import type { ClaudeToolkitConfig } from "../src/types.js";
@@ -125,6 +130,16 @@ async function run(projectDir: string, options: RunOptions = {}): Promise<void> 
 	if (existingConfig === null) {
 		// First run: create the config from what we detect.
 		const detected = detectStacks(projectDir);
+		// This run scaffolds tsconfig.json, so the project targets ESNext from now on.
+		if (
+			!detected.some((d) => d.name === "esnext") &&
+			(await willScaffoldEsnextTsconfig(projectDir))
+		) {
+			detected.push({
+				name: "esnext",
+				reason: "found ESNext target in the tsconfig.json this run scaffolds",
+			});
+		}
 		if (detected.length > 0) {
 			log("Detected stacks:");
 			const pad = Math.max(...detected.map((d) => d.name.length));
