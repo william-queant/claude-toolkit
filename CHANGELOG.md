@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.22.3 (2026-12-15)
+
+- fix(detect): keep JSONC stripping linear, follow Wrangler's config precedence and never throw on odd workspaces
+
 ## 0.22.2 (2026-12-15)
 
 - fix(cloudflare): trigger d1-kv on Cache API prompts

@@ -1,5 +1,5 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, posix } from "node:path";
 import type { StackName } from "./types.js";
 
 /** Result of detecting a stack in a project */
@@ -85,9 +85,10 @@ function listSubdirs(dir: string): string[] {
 /** Resolve workspace package directories (project-relative) from the root package.json */
 function resolveWorkspaceDirs(projectDir: string, rootPkg: PackageJson | null): string[] {
 	const ws = rootPkg?.workspaces;
-	const patterns = Array.isArray(ws) ? ws : (ws?.packages ?? []);
+	const patterns: unknown = Array.isArray(ws) ? ws : ws?.packages;
 	const dirs: string[] = [];
-	for (const pattern of patterns) {
+	for (const pattern of Array.isArray(patterns) ? patterns : []) {
+		if (typeof pattern !== "string") continue;
 		if (pattern.includes("*")) {
 			// Resolve a glob like "packages/*" or "apps/*" to concrete package dirs
 			const glob = new Bun.Glob(`${pattern}/package.json`);
@@ -95,10 +96,18 @@ function resolveWorkspaceDirs(projectDir: string, rootPkg: PackageJson | null): 
 				dirs.push(match.replace(/[/\\]package\.json$/, "").replace(/\\/g, "/"));
 			}
 		} else {
-			dirs.push(pattern.replace(/\\/g, "/").replace(/\/+$/, "").replace(/^\.\//, ""));
+			dirs.push(posix.normalize(pattern.replace(/\\/g, "/")).replace(/\/+$/, "") || ".");
 		}
 	}
-	return dirs;
+	return dirs.filter((dir) => !dir.split("/").includes("node_modules"));
+}
+
+function isDirectory(path: string): boolean {
+	try {
+		return statSync(path).isDirectory();
+	} catch {
+		return false;
+	}
 }
 
 /** Build the set of directories and package.json files worth inspecting */
@@ -110,10 +119,9 @@ function buildContext(projectDir: string): DetectContext {
 	for (const name of listSubdirs(projectDir)) rels.add(name);
 	for (const dir of resolveWorkspaceDirs(projectDir, rootPkg)) rels.add(dir);
 
-	const scanRoots: ScanRoot[] = [...rels].map((rel) => ({
-		rel,
-		dir: rel === "." ? projectDir : join(projectDir, rel),
-	}));
+	const scanRoots: ScanRoot[] = [...rels]
+		.map((rel) => ({ rel, dir: rel === "." ? projectDir : join(projectDir, rel) }))
+		.filter(({ dir }) => isDirectory(dir));
 
 	const packages: { rel: string; pkg: PackageJson }[] = [];
 	for (const { rel, dir } of scanRoots) {
@@ -190,8 +198,8 @@ function readTextFile(path: string): string | null {
 	}
 }
 
-/** Wrangler config file names; every one present in a scan root is read. */
-const WRANGLER_CONFIGS = ["wrangler.toml", "wrangler.jsonc", "wrangler.json"];
+/** Wrangler config file names in Wrangler's own precedence; it reads only the first one present. */
+const WRANGLER_CONFIGS = ["wrangler.json", "wrangler.jsonc", "wrangler.toml"];
 
 /** Wrangler config keys that declare a binding, with the label detection reports, in report order. */
 const BINDING_KINDS: ReadonlyArray<readonly [key: string, label: string]> = [
@@ -208,8 +216,8 @@ const BINDING_KINDS: ReadonlyArray<readonly [key: string, label: string]> = [
 
 // Strings match first, so a `//` or `/*` inside one (a URL, a route pattern) is kept.
 // An unterminated string or comment runs to the end of the text, which keeps both passes linear.
-const JSONC_COMMENT = /("(?:[^"\\]|\\[\s\S])*(?:"|$))|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
-const TRAILING_COMMA = /("(?:[^"\\]|\\[\s\S])*(?:"|$))|,(?=\s*[}\]])/g;
+const JSONC_COMMENT = /("(?:[^"\\]|\\[\s\S])*(?:"|\\?$))|\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g;
+const TRAILING_COMMA = /("(?:[^"\\]|\\[\s\S])*(?:"|\\?$))|,(?=\s*[}\]])/g;
 
 /** JSONC as JSON: BOM, comments and trailing commas outside strings removed. */
 export function stripJsonc(text: string): string {
@@ -223,7 +231,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isDeclared = (value: unknown): boolean =>
-	Array.isArray(value) ? value.length > 0 : isRecord(value);
+	Array.isArray(value)
+		? value.length > 0
+		: isRecord(value) &&
+			Object.values(value).some((entry) => !Array.isArray(entry) || entry.length > 0);
 
 /** A Wrangler config as an object, or null when it cannot be read or parsed. */
 function readWranglerConfig(path: string): Record<string, unknown> | null {
@@ -239,23 +250,39 @@ function readWranglerConfig(path: string): Record<string, unknown> | null {
 	}
 }
 
-/** Labels of the binding kinds declared at the top level or in any `env.<name>` block. */
-function bindingLabels(config: Record<string, unknown>): string[] {
-	const envs = isRecord(config.env) ? Object.values(config.env).filter(isRecord) : [];
-	const blocks = [config, ...envs];
-	return BINDING_KINDS.filter(([key]) => blocks.some((block) => isDeclared(block[key]))).map(
-		([, label]) => label,
-	);
+const EXPORT_LABELS = new Map([
+	["durable-object", "durable-objects"],
+	["workflow", "workflows"],
+]);
+
+/** Labels of the Durable Objects and Workflows an `exports` map declares; retired classes do not count. */
+function exportLabels(block: Record<string, unknown>): string[] {
+	if (!isRecord(block.exports)) return [];
+	return Object.values(block.exports)
+		.filter(isRecord)
+		.filter((entry) => entry.state === undefined || entry.state === "created")
+		.flatMap((entry) => EXPORT_LABELS.get(String(entry.type)) ?? []);
 }
 
-/** Every Wrangler config in the scan roots, as sorted project-relative paths. */
+/** Labels of the binding kinds declared at the top level, in `env.<name>` blocks or in their `previews`. */
+function bindingLabels(config: Record<string, unknown>): string[] {
+	const envs = isRecord(config.env) ? Object.values(config.env).filter(isRecord) : [];
+	const blocks = [config, ...envs].flatMap((scope) =>
+		isRecord(scope.previews) ? [scope, scope.previews] : [scope],
+	);
+	const exported = new Set(blocks.flatMap(exportLabels));
+	return BINDING_KINDS.filter(
+		([key, label]) => exported.has(label) || blocks.some((block) => isDeclared(block[key])),
+	).map(([, label]) => label);
+}
+
+/** The Wrangler config of each scan root (the one Wrangler reads), as sorted project-relative paths. */
 function findWranglerConfigs(ctx: DetectContext): string[] {
 	return ctx.scanRoots
-		.flatMap(({ rel, dir }) =>
-			WRANGLER_CONFIGS.filter((name) => existsSync(join(dir, name))).map((name) =>
-				relPath(rel, name),
-			),
-		)
+		.flatMap(({ rel, dir }) => {
+			const name = WRANGLER_CONFIGS.find((candidate) => existsSync(join(dir, candidate)));
+			return name ? [relPath(rel, name)] : [];
+		})
 		.sort();
 }
 

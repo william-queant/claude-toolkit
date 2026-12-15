@@ -174,7 +174,7 @@ async function run(projectDir: string, options: RunOptions = {}): Promise<void> 
 			log("\nStack drift detected:");
 			const pad = Math.max(1, ...missing.map((d) => d.name.length));
 			for (const d of missing) {
-				log(`  + ${d.name.padEnd(pad)} — ${d.reason} (detected, not in config)`);
+				log(`  + ${d.name.padEnd(pad)} — ${d.reason}; detected, not in config`);
 			}
 			for (const s of stale) log(`  - ${s} — in config, not detected`);
 			if (missing.length > 0) {

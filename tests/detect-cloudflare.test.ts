@@ -94,7 +94,13 @@ test("a file that cannot be parsed still detects the stack, without bindings", a
 });
 
 test("a config without bindings keeps the plain reason", async () => {
-	const jsonc = '{ "name": "site", "kv_namespaces": [], "vars": { "MODE": "static" } }';
+	const jsonc = `{
+		"name": "site",
+		"kv_namespaces": [],
+		"queues": { "producers": [], "consumers": [] },
+		"durable_objects": { "bindings": [] },
+		"vars": { "MODE": "static" }
+	}`;
 	expect(await cloudflareIn({ "wrangler.jsonc": jsonc })).toStrictEqual({
 		name: "cloudflare",
 		reason: "found wrangler.jsonc",
@@ -150,5 +156,115 @@ test("stripJsonc stays linear on inputs that would make a lookahead rescan", () 
 	stripJsonc(",/*".repeat(30_000));
 	stripJsonc(`"${'\\"'.repeat(30_000)}`);
 	stripJsonc("/* ".repeat(30_000));
+	stripJsonc(`"${'\\"'.repeat(30_000)}\\`);
 	expect(performance.now() - started).toBeLessThan(1_000);
+});
+
+test("only the config file Wrangler itself reads counts in a directory", async () => {
+	const found = await cloudflareIn({
+		"wrangler.toml": '[[d1_databases]]\nbinding = "DB"\n',
+		"wrangler.jsonc": '{ "kv_namespaces": [{ "binding": "K" }] }',
+	});
+	expect(found).toEqual({
+		name: "cloudflare",
+		reason: "found wrangler.jsonc (kv)",
+		bindings: ["kv"],
+	});
+	expect(
+		await cloudflareIn({
+			"wrangler.json": '{ "ai": { "binding": "AI" } }',
+			"wrangler.jsonc": '{ "kv_namespaces": [{ "binding": "K" }] }',
+		}),
+	).toEqual({ name: "cloudflare", reason: "found wrangler.json (ai)", bindings: ["ai"] });
+});
+
+test("previews blocks, top level and per env, declare bindings", async () => {
+	const jsonc = JSON.stringify({
+		previews: { r2_buckets: [{ binding: "FILES" }] },
+		env: { staging: { previews: { d1_databases: [{ binding: "DB" }] } } },
+	});
+	expect(await cloudflareIn({ "wrangler.json": jsonc })).toEqual({
+		name: "cloudflare",
+		reason: "found wrangler.json (d1, r2)",
+		bindings: ["d1", "r2"],
+	});
+});
+
+test("exports entries declare Durable Objects and Workflows, unless deleted", async () => {
+	const jsonc = JSON.stringify({
+		exports: {
+			Counter: { type: "durable-object", storage: "sqlite" },
+			Old: { type: "durable-object", state: "deleted" },
+			Entry: { type: "worker" },
+			Flow: { type: "workflow", name: "flow" },
+		},
+	});
+	expect(await cloudflareIn({ "wrangler.json": jsonc })).toEqual({
+		name: "cloudflare",
+		reason: "found wrangler.json (workflows, durable-objects)",
+		bindings: ["workflows", "durable-objects"],
+	});
+	const retired = JSON.stringify({
+		exports: { Old: { type: "durable-object", state: "deleted" }, Entry: { type: "worker" } },
+	});
+	expect(await cloudflareIn({ "wrangler.json": retired })).toEqual({
+		name: "cloudflare",
+		reason: "found wrangler.json",
+	});
+});
+
+const workerFiles = {
+	"apps/api/package.json": "{}",
+	"apps/api/wrangler.json": '{ "kv_namespaces": [{ "binding": "K" }] }',
+};
+
+test("workspace paths spelled differently are one directory", async () => {
+	expect(
+		await cloudflareIn({
+			"package.json": JSON.stringify({
+				workspaces: ["././apps/api", "apps/api/", "apps/x/../api"],
+			}),
+			...workerFiles,
+		}),
+	).toEqual({ name: "cloudflare", reason: "found apps/api/wrangler.json (kv)", bindings: ["kv"] });
+});
+
+test("an empty or root workspace entry names the root once", async () => {
+	expect(
+		await cloudflareIn({
+			"package.json": JSON.stringify({ workspaces: ["", "/", "."] }),
+			"wrangler.json": '{ "ai": { "binding": "AI" } }',
+		}),
+	).toEqual({ name: "cloudflare", reason: "found wrangler.json (ai)", bindings: ["ai"] });
+});
+
+test("detection survives a missing workspace directory and odd entries", async () => {
+	const found = await cloudflareIn({
+		"package.json": JSON.stringify({
+			workspaces: ["packages/missing", 42, null, { a: 1 }, "apps/api"],
+			devDependencies: { vite: "^5" },
+		}),
+		...workerFiles,
+	});
+	expect(found).toEqual({
+		name: "cloudflare",
+		reason: "found apps/api/wrangler.json (kv)",
+		bindings: ["kv"],
+	});
+	for (const workspaces of ["packages/*", 7, { packages: "apps/api" }, { packages: [3] }]) {
+		expect(
+			await cloudflareIn({ "package.json": JSON.stringify({ workspaces }), "wrangler.json": "{}" }),
+		).toEqual({ name: "cloudflare", reason: "found wrangler.json" });
+	}
+});
+
+test("a workspace glob never reads a Wrangler config inside node_modules", async () => {
+	expect(
+		await cloudflareIn({
+			"package.json": JSON.stringify({ workspaces: ["apps/**"] }),
+			...workerFiles,
+			"apps/api/node_modules/dep/package.json": "{}",
+			"apps/api/node_modules/dep/wrangler.toml": '[[d1_databases]]\nbinding = "DB"\n',
+		}),
+	).toEqual({ name: "cloudflare", reason: "found apps/api/wrangler.json (kv)", bindings: ["kv"] });
 });
