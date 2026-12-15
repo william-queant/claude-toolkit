@@ -29,6 +29,7 @@ export default defineConfig({
 	git: {
 		branchPrefix: "dev",
 		protectedBranches: ["main"],
+		// allowUnbornBranch: false, // also block edits before a new repository's first commit
 	},
 
 	// Project metadata for CLAUDE.md generation

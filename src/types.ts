@@ -41,6 +41,8 @@ export interface GitConfig {
 	branchPrefix?: string;
 	/** Branches protected from direct edits */
 	protectedBranches?: string[];
+	/** Allow edits on a protected branch that has no commit yet, as in a new repository. Default: true */
+	allowUnbornBranch?: boolean;
 	/** Commit format (default: conventional commits) */
 	commitFormat?: "conventional" | "freeform";
 }

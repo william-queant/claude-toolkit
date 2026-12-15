@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.3 (2026-12-15)
+
+- fix(hooks): judge the edited file's checkout in the protected-branch guard
+
 ## 0.18.2 (2026-12-14)
 
 Documentation and dev tools only: nothing changes in the generated `.claude/`.

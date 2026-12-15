@@ -3,7 +3,7 @@
  * shell commands, so every one is checked against HOOK_COMMAND_PATTERN first
  * (assertValidHookCommands, called by resolveConfig before anything is written).
  */
-import type { HookConfig } from "./types.js";
+import type { GitConfig, HookConfig } from "./types.js";
 
 /**
  * A hook command may contain only letters, digits, spaces and . _ / @ : = + -.
@@ -103,6 +103,50 @@ const PROJECT_LINES = [
 	'cd "$root" || exit 0',
 	'git check-ignore -q -- "$f" 2>/dev/null && exit 0',
 ];
+
+/** Branches protected when the config sets no `git.protectedBranches`. */
+export const DEFAULT_PROTECTED_BRANCHES: readonly string[] = ["main"];
+/** A protected branch name must match this before it is quoted into the guard's `case` pattern. */
+const BRANCH_NAME_PATTERN = /^[A-Za-z0-9._/][A-Za-z0-9._/-]*$/;
+
+/** Throw a clear error naming the first protected branch that fails BRANCH_NAME_PATTERN. */
+export function assertValidBranchNames(branches: readonly string[]): void {
+	const invalid = branches.find((b) => !BRANCH_NAME_PATTERN.test(b));
+	if (invalid === undefined) return;
+	throw new Error(
+		`Invalid branch name in git.protectedBranches: ${JSON.stringify(invalid)}. ` +
+			'Use only letters, digits, ".", "_", "/" and "-", and do not start with "-".',
+	);
+}
+
+const BLOCK_EDIT = `echo '{"block": true, "message": "Cannot edit files on a protected branch. Create a feature branch first."}' >&2; exit 2`;
+
+/**
+ * PreToolUse: block an edit when the edited file's checkout is on a protected branch; null when
+ * no branch is protected. Without a file path it judges the working directory, as before 0.19.
+ */
+export function buildBranchGuard(git: GitConfig = {}): string | null {
+	const branches = git.protectedBranches ?? DEFAULT_PROTECTED_BRANCHES;
+	assertValidBranchNames(branches);
+	if (branches.length === 0) return null;
+	// Validated, then single-quoted: the shell matches each name literally and never parses it.
+	const patterns = branches.map((b) => `'${b}'`).join("|");
+	const headCheck =
+		git.allowUnbornBranch === false
+			? []
+			: ['git -C "$top" rev-parse --verify -q HEAD >/dev/null || exit 0'];
+	return [
+		`${TOOLKIT_HOOK_MARKER}protect-branch`,
+		...PREAMBLE,
+		"d=.",
+		'[ -n "$f" ] && d="$(dirname -- "$f")"',
+		// Git Bash's dirname turns C:/x into C:, a drive-relative path: keep the drive root instead.
+		'while [ ! -d "$d" ]; do p="$(dirname -- "$d")"; case "$p" in ?:) p="$p/";; esac; [ "$p" = "$d" ] && break; d="$p"; done',
+		'top="$(git -C "$d" rev-parse --show-toplevel 2>/dev/null)" || exit 0',
+		...headCheck,
+		`case "$(git -C "$top" branch --show-current)" in ${patterns}) ${BLOCK_EDIT};; esac`,
+	].join("\n");
+}
 
 /** Files each hook reacts to, as sh `case` patterns. */
 const FORMAT_PATTERNS = ["*.js", "*.jsx", "*.ts", "*.tsx", "*.mjs", "*.cjs", "*.mts", "*.cts"];
