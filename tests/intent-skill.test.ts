@@ -78,6 +78,7 @@ describe("ct-intent suggestions", () => {
 		"What is the intent of this function?",
 		"Review the new feature branch",
 		"Add a new column to the orders table",
+		"Add an entry to CHANGELOG.md",
 		"Add an endpoint for health checks",
 		"Add a few comments here",
 		"Add a null check before reading the user id",

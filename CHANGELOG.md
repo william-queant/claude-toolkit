@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.5 (2026-12-31)
+
+- fix(skills): keep ct-intent quiet when an edit names its target file
+
 ## 0.20.4 (2026-12-31)
 
 - fix(skills): suggest ct-intent when flag or tag is a verb
