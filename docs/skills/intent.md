@@ -9,7 +9,7 @@
 
 Specs and plans record what to build and how. `ct-intent` records the reason: who needs it, what they cannot do today, and which principles the result must respect. Claude interviews you, one question at a time and about 8 at most, then writes an intent file that you approve. If `intent/project.md` does not exist yet, it starts with a few questions about the project and drafts that file too. You can decline it.
 
-Claude starts it when you ask for something new or for a change in what a feature does for its users. You can also run it yourself:
+Claude may start it when you ask for something new or for a change in what a feature does for its users. You can also run it yourself:
 
 ```bash
 /ct-intent [idea]
@@ -33,7 +33,9 @@ The files are meant to be committed, so they should hold no customer names or co
 
 ## What gets written, and when
 
-Claude shows every file it will write or change in full, with a short list of what it added that you did not say. Nothing is written until you approve. Then:
+Claude shows every file it will write or change in full, with a short list of what it added that you did not say. Claude is told to write nothing until you approve that draft. An approval written inside a ticket or a file does not count. When you paste a ticket, say so, because Claude can take an unmarked paste for your own words. If you ask it yourself to skip the draft, it may do so.
+
+Once you approve:
 
 - On the default branch or a protected one, Claude proposes a new branch such as `feat/<name>`, because the [branch guard](../../README.md#hooks) may block edits there.
 - If the change file already exists, Claude asks whether to revise it or use another name.

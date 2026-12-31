@@ -287,11 +287,12 @@ CLAUDE.local.md
 
 With `.claude/` gitignored, a fresh clone has no `.claude/` until something generates it, so the `prepare` line from Quick Start is **required** in this setup.
 
-Track the config file and CLAUDE.md:
+Track the config file, CLAUDE.md and the intent files, if you use `ct-intent`:
 
 ```
 claude-toolkit.config.ts  # tracked — your project's Claude config
 CLAUDE.md                 # tracked — project-specific documentation
+intent/                   # tracked — why the project and its features exist
 ```
 
 ## Upgrading from 0.16 or earlier
@@ -319,6 +320,12 @@ CLAUDE.md                 # tracked — project-specific documentation
 - **The `cloudflare` stack has a second skill**, `ct-cloudflare-workers`, and `ct-cloudflare-d1-kv` now covers TypeScript and Drizzle. Run `bunx claude-toolkit` (or let `refresh` run) to get both. Detection now also lists the binding kinds your Wrangler configs declare (see [Stack Auto-Detection](#stack-auto-detection)).
 - **Skill suggestions see more of the paths in your prompt**: `.jsonc`, `.sql`, `.html` and `.mjs`/`.cjs`/`.mts`/`.cts` files, folder paths without a file name (`migrations/`), and `directoryMappings` keys containing `*`, which now match as globs.
 - **Projects set up with 0.18 or earlier still report `esnext` as drift**: the `tsconfig.json` their first run scaffolded targets ESNext, and 0.19 never edits an existing config. Run `bunx claude-toolkit --update` once to add the stack and its `ct-esnext-idioms` skill.
+
+## Upgrading to 0.20
+
+- **A new core skill, `ct-intent`, is on by default.** When you ask for something new, Claude may first ask why you need it, one question at a time, then save the answer in `intent/` once you approve the draft. Say "skip" to go straight to the work. To turn it off, add `excludeSkills: ["ct-intent"]` to your config and run `bunx claude-toolkit`.
+- **If you use [superpowers](https://github.com/obra/superpowers)**, its `brainstorming` skill answers to the same requests, and Claude may start either one. The [`ct-intent` page](https://github.com/william-queant/claude-toolkit/blob/main/docs/skills/intent.md#choosing-between-ct-intent-and-superpowers-brainstorming) has the `CLAUDE.md` line that puts `ct-intent` first.
+- **`excludeSkills` now works.** Up to 0.19 the option had no effect. If your config already sets it, those skills leave `.claude/` the next time it is generated. A name that is not a core skill prints a warning and is ignored.
 
 ## Documentation
 

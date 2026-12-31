@@ -123,6 +123,7 @@ bunx claude-toolkit refresh      # Regenerate only if the toolkit version change
 
 2. **Modifying core skills or hooks**:
    - Edit files in `core/skills/`, `core/hooks/`, `core/commands/`, or `core/agents/`
+   - A new core skill also needs an entry in `CORE_SKILLS` (`src/generator.ts`), a rule in `templates/skill-rules.base.json`, a page in `docs/skills/`, and a line in `README.md` and `docs/README.md`
    - Run `bunx claude-toolkit` to regenerate `.claude/` and verify changes
    - Changes to core assets apply to all projects using the toolkit (on their next generation)
 

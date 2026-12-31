@@ -38,8 +38,8 @@ Specialized agents with dedicated models and review capabilities.
 
 | Agent                                        | Model  | Description                                                                |
 | -------------------------------------------- | ------ | -------------------------------------------------------------------------- |
-| [ct-code-reviewer](agents/ct-code-reviewer.md)     | Opus   | Senior code reviewer with stack-aware analysis and severity-based feedback |
-| [ct-github-workflow](agents/ct-github-workflow.md) | Sonnet | Git workflow assistant for branching, commits, and PR creation             |
+| [ct-code-reviewer](agents/code-reviewer.md)        | Opus   | Senior code reviewer with stack-aware analysis and severity-based feedback |
+| [ct-github-workflow](agents/github-workflow.md) | Sonnet | Git workflow assistant for branching, commits, and PR creation             |
 
 ## Stack Skills
 
