@@ -8,10 +8,11 @@ Run `bunx claude-toolkit` in your project — on the first run it creates `claud
 
 ## Core Skills
 
-Skills that are always included regardless of stack configuration.
+Skills included regardless of stack configuration, unless `excludeSkills` names them.
 
 | Skill                                                                      | Description                                                                 |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| [ct-intent](skills/intent.md)                                                 | Why before how: a short interview, saved as an intent file                  |
 | [ct-systematic-debugging](skills/systematic-debugging.md)                     | Four-phase methodology for diagnosing and fixing bugs without guesswork     |
 | [ct-testing-patterns](skills/testing-patterns.md)                             | Framework-agnostic TDD practices, mocking strategies, and test organization |
 | [ct-typescript-conventions](skills/typescript-conventions.md)                 | Strict TypeScript patterns, plus TS7 native-compiler selection              |

@@ -172,11 +172,14 @@ Stacks in your config that are no longer detected are reported but left unchange
 
 ### Core Skills
 
+- `ct-intent` — Why before how: a short interview before a new feature, saved as an [intent file](https://github.com/william-queant/claude-toolkit/blob/main/docs/skills/intent.md)
 - `ct-systematic-debugging` — Four-phase debugging methodology
 - `ct-testing-patterns` — TDD workflow and patterns
 - `ct-typescript-conventions` — TypeScript strict mode best practices, and preferring the TS7 native compiler where available
 - `ct-verification-before-completion` — Evidence-based completion claims
 - `ct-code-style` — Code structure & style: guard clauses, lookup tables, no magic values
+
+Leave any of them out with `excludeSkills: ["<skill name>"]` in your config.
 
 ### Core Commands
 
