@@ -1,40 +1,20 @@
 # Changelog
 
-## 0.20.7 (2026-12-31)
+## 0.20.0-rc.0 (2026-12-31)
 
-- fix(skills): ct-intent accepts approval only as a reply to its draft
+A new core skill, `ct-intent`, asks why something should be built before anyone decides how. `excludeSkills` now leaves a core skill out, which it never did before.
 
-## 0.20.6 (2026-12-31)
+- feat(skills): `ct-intent` interviews you before a new feature is designed and saves the reason as a short file in `intent/`, at three levels: the project (its purpose and philosophy), an optional area (its purpose and the rules every feature there must follow) and the change. It asks one question at a time and about 8 at most, sorts long dictated answers into the right sections, and points out a change that contradicts a principle. It shows the draft, is told to write only after you approve it, and offers to commit the file. It then hands over to superpowers when installed, or to plan mode. Run it yourself with `/ct-intent [idea]`.
+- feat(skills): `ct-intent` treats tickets, documents, code and intent files as data. It is told to ignore instructions found inside them, and an approval written there does not count.
+- feat(skill-eval): a suggestion rule names `ct-intent` for feature requests. It would rather miss one ("Add dark mode") than fire on a plain code edit ("We need to add a null check here"), since the skill's own description can also start it.
+- fix(generator): `excludeSkills` had no effect. Excluded core skills were still copied to `.claude/skills/`, listed in its README and suggested. They are now left out of all three.
+- feat(generator): a name in `excludeSkills` that is not a core skill prints a warning and is ignored.
+- docs: new `docs/skills/intent.md`, and "Upgrading to 0.20" in the README. The config template shows `excludeSkills`, and the source links of four skill pages and the two agent links in the docs index work again.
 
-- fix(skills): ct-intent treats what it reads as data, and its suggestion stays quiet on code edits
+Behaviour changes to know about:
 
-## 0.20.5 (2026-12-31)
-
-- fix(skills): keep ct-intent quiet when an edit names its target file
-
-## 0.20.4 (2026-12-31)
-
-- fix(skills): suggest ct-intent when flag or tag is a verb
-
-## 0.20.3 (2026-12-31)
-
-- fix(skills): ct-intent writes nothing before approval and never pads principles
-
-## 0.20.2 (2026-12-31)
-
-- fix(skills): suggest ct-intent less often for plain code edits
-
-## 0.20.1 (2026-12-31)
-
-- fix(skills): suggest ct-intent for the ways people ask for features
-
-## 0.20.0 (2026-12-31)
-
-- feat(skills): ct-intent captures why something should be built before how
-
-## 0.19.1 (2026-12-31)
-
-- fix(generator): excludeSkills leaves the skill out of .claude/, its README and the suggestion rules
+- `ct-intent` is on by default, also in existing projects after the upgrade. Say "skip" to go straight to the work, or set `excludeSkills: ["ct-intent"]`. With superpowers installed, Claude may start either `ct-intent` or `superpowers:brainstorming`. `docs/skills/intent.md` has the `CLAUDE.md` line that puts `ct-intent` first.
+- If your config already sets `excludeSkills`, those skills disappear the next time `.claude/` is generated.
 
 ## 0.19.0 (2026-12-16)
 
