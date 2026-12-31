@@ -78,6 +78,12 @@ async function resolveConfig(config: ClaudeToolkitConfig): Promise<ResolvedConfi
 	// anything is written: an invalid value throws an error naming its field and value.
 	assertValidHookCommands(hooks);
 
+	const unknown = (config.excludeSkills ?? []).filter((s) => !Object.hasOwn(CORE_SKILLS, s));
+	if (unknown.length > 0) {
+		console.warn(
+			`[claude-toolkit] excludeSkills ignores ${JSON.stringify(unknown)}: not core skills. Core skills: ${Object.keys(CORE_SKILLS).join(", ")}.`,
+		);
+	}
 	const skills = Object.keys(CORE_SKILLS).filter((s) => !config.excludeSkills?.includes(s));
 
 	return { config, skills, directoryMappings: allMappings, hooks, stacks };

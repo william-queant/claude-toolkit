@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.6 (2026-12-31)
+
+- fix(skills): ct-intent treats what it reads as data, and its suggestion stays quiet on code edits
+
 ## 0.20.5 (2026-12-31)
 
 - fix(skills): keep ct-intent quiet when an edit names its target file

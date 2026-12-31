@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -64,4 +64,16 @@ test("two runs with excludeSkills write the same output", async () => {
 	const first = snapshot();
 	await run(["ct-code-style"]);
 	expect(snapshot()).toEqual(first);
+});
+
+test("a name in excludeSkills that is not a core skill is reported and ignored", async () => {
+	const warn = spyOn(console, "warn").mockImplementation(() => {});
+	try {
+		await run(["code-style", "ct-code-style"]);
+		expect(warn).toHaveBeenCalledTimes(1);
+		expect(warn.mock.calls[0]?.[0]).toContain('["code-style"]');
+		expect(generated().folders).toEqual(SHIPPED.filter((name) => name !== "ct-code-style"));
+	} finally {
+		warn.mockRestore();
+	}
 });
