@@ -17,6 +17,7 @@ const TOOLKIT_ROOT = resolve(import.meta.dirname, "..");
 
 /** Skills in core/skills with their skills/README.md description. A skill missing here is not shipped. */
 const CORE_SKILLS: Record<string, string> = {
+	"ct-intent": "Why before how: a short interview, saved as an intent file",
 	"ct-systematic-debugging": "Four-phase debugging methodology, root cause analysis",
 	"ct-testing-patterns": "Test-driven development workflow and patterns",
 	"ct-typescript-conventions": "TypeScript strict mode, conventions, and TS7 compiler selection",

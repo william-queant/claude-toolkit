@@ -1,5 +1,18 @@
 {
 	"skills": {
+		"ct-intent": {
+			"description": "Capture why something should be built before designing it",
+			"priority": 7,
+			"triggers": {
+				"keywords": ["new feature", "feature idea"],
+				"keywordPatterns": ["\\b(?:an?|the|this) intent\\b", "\\bas (?:an )?intent\\b"],
+				"intentPatterns": [
+					"\\b(?:build|create|add|implement|develop|design|make)(?:\\s+[\\w-]+){0,4}\\s+(?:feature|app|application|product|page|screen|dashboard)\\b",
+					"\\b(?:i|we)(?:'d| would)? (?:want|like|need) to (?:build|create|add|make|offer)\\b"
+				]
+			},
+			"excludePatterns": ["\\bbugs?\\b", "\\btypos?\\b", "\\btests?\\b"]
+		},
 		"ct-systematic-debugging": {
 			"description": "Four-phase debugging with root cause analysis",
 			"priority": 9,

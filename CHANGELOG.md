@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.0 (2026-12-31)
+
+- feat(skills): ct-intent captures why something should be built before how
+
 ## 0.19.1 (2026-12-31)
 
 - fix(generator): excludeSkills leaves the skill out of .claude/, its README and the suggestion rules
