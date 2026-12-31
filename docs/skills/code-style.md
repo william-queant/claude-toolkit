@@ -2,7 +2,7 @@
 
 > Code structure & style: guard clauses, lookup tables, destructuring, no classes, no magic values.
 
-**Type:** Core Skill (always included)
+**Type:** Core Skill (on by default, `excludeSkills` leaves it out)
 **Source:** [`core/skills/ct-code-style/SKILL.md`](../../core/skills/ct-code-style/SKILL.md)
 
 ## Overview

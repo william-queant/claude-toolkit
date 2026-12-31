@@ -2,8 +2,8 @@
 
 > Generic test-driven development practices and patterns applicable to any language or test framework. Use when writing tests, setting up a test suite, or deciding what to test at which layer
 
-**Type:** Core Skill (always included)
-**Source:** [`core/skills/ct-testing-patterns/SKILL.md`](../core/skills/ct-testing-patterns/SKILL.md)
+**Type:** Core Skill (on by default, `excludeSkills` leaves it out)
+**Source:** [`core/skills/ct-testing-patterns/SKILL.md`](../../core/skills/ct-testing-patterns/SKILL.md)
 
 ## Overview
 

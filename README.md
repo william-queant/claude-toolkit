@@ -114,7 +114,7 @@ Detected stacks:
 Created claude-toolkit.config.ts
   Scaffolded biome.json
   Scaffolded tsconfig.json
-Generated .claude/ with 4 stack(s) and 5 core skills
+Generated .claude/ with 4 stack(s) and 6 core skills
 Done.
 ```
 
@@ -138,7 +138,7 @@ Adding newly detected stacks to config:
 Updated claude-toolkit.config.ts
   Skipped biome.json (already exists)
   Skipped tsconfig.json (already exists)
-Generated .claude/ with 5 stack(s) and 5 core skills
+Generated .claude/ with 5 stack(s) and 6 core skills
 Done.
 ```
 
@@ -162,7 +162,7 @@ Stacks in your config that are no longer detected are reported but left unchange
 | `capacitor`       | Capacitor 8 runtime, Capgo OTA, channels; webview UI & native feel |
 | `esnext`          | Modern ECMAScript idioms — Temporal, iterator helpers, `using`, structuredClone |
 
-## Core Features (always included)
+## Core Features
 
 - **Skill Evaluation Engine** — Analyzes prompts and suggests relevant skills
 - **Main Branch Protection** — Blocks edits to a checkout that is on a protected branch

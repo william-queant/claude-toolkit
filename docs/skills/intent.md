@@ -7,7 +7,7 @@
 
 ## Overview
 
-Specs and plans record what to build and how. `ct-intent` records the reason: who needs it, what they cannot do today, and which principles the result must respect. Claude interviews you, one question at a time, then writes an intent file that you approve.
+Specs and plans record what to build and how. `ct-intent` records the reason: who needs it, what they cannot do today, and which principles the result must respect. Claude interviews you, one question at a time and about 8 at most, then writes an intent file that you approve. If `intent/project.md` does not exist yet, it starts with a few questions about the project and drafts that file too. You can decline it.
 
 Claude starts it when you ask for something new or for a change in what a feature does for its users. You can also run it yourself:
 
@@ -25,9 +25,19 @@ It leaves bug fixes, typos, dependency updates and small obvious changes alone. 
 | Area | Why does this part exist, and which rules hold in it? | `intent/areas/<name>.md` |
 | Change | Why create or change this now? | `intent/YYYY-MM-<name>.md` |
 
-Areas are optional. Create one for a zone of the screen, or for a part such as an API, when it has rules of its own: "the side panel is for navigating, never for editing". Every new feature in that area then starts from those rules. Colours, sizes and components belong in a design system, not here.
+All files live in `intent/` at the repository root.
+
+Areas are optional. Create one for a zone of the screen, or for a part such as an API, when it has rules of its own: "the side panel is for navigating, never for editing". When `ct-intent` runs for a feature in that area, it starts from those rules. Colours, sizes and components belong in the spec or a design system, not here.
 
 The files are meant to be committed, so they should hold no customer names or confidential figures.
+
+## What gets written, and when
+
+Claude shows every file it will write or change in full, with a short list of what it added that you did not say. Nothing is written until you approve. Then:
+
+- On the default branch or a protected one, Claude proposes a new branch such as `feat/<name>`, because the [branch guard](../../README.md#hooks) may block edits there.
+- If the change file already exists, Claude asks whether to revise it or use another name.
+- Claude offers to commit the intent files, and nothing else. It never commits without a yes.
 
 ## Answering by voice
 
@@ -35,10 +45,10 @@ Long, spoken answers work well. Claude sorts what you said into the right sectio
 
 ## Next step
 
-Once you approve the file, Claude asks how to continue and passes the file on, so the next step does not repeat the interview:
+After writing the file, Claude asks how to continue. It passes on the file and any technical ideas you raised, which are kept out of the file, so the next step does not repeat the interview:
 
 - **Plan directly**, when the design is obvious: `superpowers:writing-plans`, or plan mode.
-- **Design first**, when real technical choices remain: `superpowers:brainstorming`, or plan mode.
+- **Design first**, when real technical choices remain: `superpowers:brainstorming`, or plan mode, asking for options first.
 
 [Superpowers](https://github.com/obra/superpowers) is optional.
 

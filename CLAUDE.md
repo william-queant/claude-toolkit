@@ -50,7 +50,7 @@ bunx claude-toolkit refresh      # Regenerate only if the toolkit version change
 - **`bin/`** — CLI entry point
   - `cli.ts`: Main idempotent command (config creation, drift detection, generation) plus `refresh`, which regenerates `.claude/` only when the toolkit version changed and never writes committed files. Bare runs print the `prepare` hint until the consumer's `package.json` runs `claude-toolkit refresh`
 
-- **`core/`** — Always-included assets (generated into `.claude/`)
+- **`core/`** — Assets for every project, whatever its stacks (generated into `.claude/`)
   - `skills/`: Core skills (intent, systematic-debugging, testing-patterns, typescript-conventions, verification-before-completion, code-style). `CORE_SKILLS` in `generator.ts` lists them: a skill missing there is not shipped, and `excludeSkills` filters that list for the copied folders, `skills/README.md` and `skill-rules.json`
   - `hooks/`: `skill-eval.cjs` (the UserPromptSubmit hook: prints one advisory line naming relevant skills), `hook-input.cjs` (fs-only helper the PostToolUse hooks and the branch guard call: `path`, `has-tool <name> [<dir> [<scope>]]`, `context`) and `skill-rules.schema.json`. The PostToolUse hook commands themselves are built by `src/hook-commands.ts` and written into `settings.json`
   - `commands/`: CLI commands under the `ct:` namespace (code-quality, pr-review, onboard, ticket, etc.)

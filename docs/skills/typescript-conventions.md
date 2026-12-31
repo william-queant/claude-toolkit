@@ -2,8 +2,8 @@
 
 > Strict TypeScript patterns and compiler selection — prefer the TypeScript 7 native compiler when a project ships it. Use when writing or reviewing TypeScript, running a typecheck, adding or tightening types, or deciding between type and interface
 
-**Type:** Core Skill (always included)
-**Source:** [`core/skills/ct-typescript-conventions/SKILL.md`](../core/skills/ct-typescript-conventions/SKILL.md)
+**Type:** Core Skill (on by default, `excludeSkills` leaves it out)
+**Source:** [`core/skills/ct-typescript-conventions/SKILL.md`](../../core/skills/ct-typescript-conventions/SKILL.md)
 
 ## Overview
 
