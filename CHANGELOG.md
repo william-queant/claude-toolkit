@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.4 (2026-12-31)
+
+- fix(skills): suggest ct-intent when flag or tag is a verb
+
 ## 0.20.3 (2026-12-31)
 
 - fix(skills): ct-intent writes nothing before approval and never pads principles

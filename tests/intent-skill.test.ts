@@ -51,6 +51,8 @@ describe("ct-intent suggestions", () => {
 		"Can you make it possible to archive old projects?",
 		"What if we let users export their data?",
 		"Can we allow users to schedule posts?",
+		"Add the ability to flag inappropriate posts",
+		"Add a way to tag photos",
 		"What about a new feature for streaks?",
 		"Please triage this feature request",
 		"Add a feature that turns a bug report into a ticket",
