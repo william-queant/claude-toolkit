@@ -10,11 +10,11 @@
 					"\\bfeature (?:idea|request)\\b"
 				],
 				"intentPatterns": [
-					"(?:^|[.!?:;,]\\s*|\\b(?:please|to|let's|(?:can|could) (?:you|we)|and) )(?:build|add|create|design|implement|introduce|offer|support) (?:an? |another |new |support |the ability |(?:[\\w-]+ ){1,2}support\\b)(?!(?:[\\w-]+ ){0,2}(?:branch|changelog|class|comment|commit|config|constant|dependency|docs?|function|helper|hook|index|interface|migration|package|pr|pull request|readme|release|script|tag|type|variable|version)\\b)",
-					"\\b(?:users?|people|customers?|clients?|visitors?) (?:should|want to|need to|would like to)\\b",
+					"(?:^|[.!?:;,]\\s*|\\b(?:please|to|let's|also|and|(?:can|could) (?:you|we)|we (?:should|could)) )(?:build|add|create|design|implement|introduce|offer|support) (?:me |us )?(?:an? |another |new |support |the ability |(?:[\\w-]+ ){1,2}support\\b)(?!(?:[\\w-]+ ){0,2}(?:branch|changelog|check|class|column|comment|commit|component|config|constant|dependency|dependencies|doc|endpoint|field|file|folder|function|helper|hook|index|interface|migration|package|pr|pull request|readme|release|script|table|tag|try|type|variable|version)(?:e?s)?\\b)",
+					"\\b(?:users?|people|customers?|clients?|visitors?) (?:should|could|want to|need to|would like to|to be able to)\\b",
 					"\\blet (?:users?|people|customers?|clients?|visitors?|them)\\b",
 					"\\b(?:i|we)(?:'d| would)? (?:want|like|love|need) (?:an? (?:[\\w-]+ ){0,3}(?:way|page|screen|view|feature|app|dashboard|button)|to (?:build|offer|let))\\b",
-					"\\bchange (?:how|the way|what)\\b",
+					"\\b(?:change (?:how|the way)|make it possible to|(?:great|nice) if|idea for)\\b",
 					"\\b(?:write|capture|draft|update)\\b.*\\bintent\\b"
 				]
 			},
@@ -22,7 +22,7 @@
 				"\\bbugs?\\b(?! report)",
 				"\\btypos?\\b",
 				"\\b(?:add|create|fix|run|write)(?: [\\w-]+){0,3} tests?\\b",
-				"^(?:how|what|when|where|which|why|explain)\\b"
+				"^(?:why|explain|where|how (?:do|does|did|to|is|are)|what (?:is|are|do|does|did))\\b"
 			]
 		},
 		"ct-systematic-debugging": {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.2 (2026-12-31)
+
+- fix(skills): suggest ct-intent less often for plain code edits
+
 ## 0.20.1 (2026-12-31)
 
 - fix(skills): suggest ct-intent for the ways people ask for features

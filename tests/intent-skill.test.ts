@@ -44,6 +44,11 @@ describe("ct-intent suggestions", () => {
 		"I was thinking we could let people invite guests",
 		"Change how the checkout works for returning customers",
 		"Add a leaderboard so players can compare test scores",
+		"We should add a dark mode",
+		"Build me a tool that imports bank statements",
+		"It would be great if customers could track their order",
+		"Can you make it possible to archive old projects?",
+		"What if we let users export their data?",
 	])("suggests it for: %s", (prompt) => {
 		expect(suggested(prompt)).toBe(true);
 	});
@@ -65,6 +70,10 @@ describe("ct-intent suggestions", () => {
 		"We need to add the new version of zod",
 		"What is the intent of this function?",
 		"Review the new feature branch",
+		"Add a new column to the orders table",
+		"Add an endpoint for health checks",
+		"Add a few comments here",
+		"Add a null check before reading the user id",
 	])("stays quiet for: %s", (prompt) => {
 		expect(suggested(prompt)).toBe(false);
 	});
