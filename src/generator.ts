@@ -15,6 +15,15 @@ import { copyDir, exists, readJson, removePath, writeFileEnsureDir } from "./uti
 
 const TOOLKIT_ROOT = resolve(import.meta.dirname, "..");
 
+/** Skills in core/skills with their skills/README.md description. A skill missing here is not shipped. */
+const CORE_SKILLS: Record<string, string> = {
+	"ct-systematic-debugging": "Four-phase debugging methodology, root cause analysis",
+	"ct-testing-patterns": "Test-driven development workflow and patterns",
+	"ct-typescript-conventions": "TypeScript strict mode, conventions, and TS7 compiler selection",
+	"ct-verification-before-completion": "Evidence-based completion claims protocol",
+	"ct-code-style": "Code structure & style: guard clauses, lookup tables, no magic values",
+};
+
 /** File in .claude/ recording the toolkit version that last generated it. */
 const MARKER_FILE = ".toolkit-version";
 
@@ -68,14 +77,7 @@ async function resolveConfig(config: ClaudeToolkitConfig): Promise<ResolvedConfi
 	// anything is written: an invalid value throws an error naming its field and value.
 	assertValidHookCommands(hooks);
 
-	// Collect skill names
-	const skills = [
-		"ct-systematic-debugging",
-		"ct-testing-patterns",
-		"ct-typescript-conventions",
-		"ct-verification-before-completion",
-		"ct-code-style",
-	].filter((s) => !config.excludeSkills?.includes(s));
+	const skills = Object.keys(CORE_SKILLS).filter((s) => !config.excludeSkills?.includes(s));
 
 	return { config, skills, directoryMappings: allMappings, hooks, stacks };
 }
@@ -132,8 +134,10 @@ export async function generate(
 	// 1. Copy core hooks
 	await copyDir(join(TOOLKIT_ROOT, "core", "hooks"), join(claudeDir, "hooks"));
 
-	// 2. Copy core skills
-	await copyDir(join(TOOLKIT_ROOT, "core", "skills"), join(claudeDir, "skills"));
+	// 2. Copy core skills, except those in excludeSkills
+	for (const skill of resolved.skills) {
+		await copyDir(join(TOOLKIT_ROOT, "core", "skills", skill), join(claudeDir, "skills", skill));
+	}
 
 	// 3. Copy core commands (namespaced under ct/)
 	await copyDir(join(TOOLKIT_ROOT, "core", "commands", "ct"), join(claudeDir, "commands", "ct"));
@@ -223,8 +227,11 @@ async function generateSkillRules(claudeDir: string, resolved: ResolvedConfig): 
 	// Load core skill rules template
 	const coreRulesPath = join(TOOLKIT_ROOT, "templates", "skill-rules.base.json");
 	const baseRules = exists(coreRulesPath)
-		? await readJson<Record<string, unknown>>(coreRulesPath)
+		? await readJson<{ skills?: Record<string, unknown> }>(coreRulesPath)
 		: {};
+	const coreRules = Object.fromEntries(
+		Object.entries(baseRules.skills ?? {}).filter(([skill]) => resolved.skills.includes(skill)),
+	);
 
 	const skillRules = {
 		$schema: "./skill-rules.schema.json",
@@ -245,7 +252,7 @@ async function generateSkillRules(claudeDir: string, resolved: ResolvedConfig): 
 		},
 		directoryMappings: resolved.directoryMappings,
 		skills: {
-			...(((baseRules as Record<string, unknown>).skills as Record<string, unknown>) ?? {}),
+			...coreRules,
 			...rules,
 		},
 	};
@@ -385,14 +392,9 @@ async function generateSkillsReadme(claudeDir: string, resolved: ResolvedConfig)
 	content += "## Core Skills\n\n";
 	content += "| Skill | Description |\n";
 	content += "|-------|-------------|\n";
-	content +=
-		"| ct-systematic-debugging | Four-phase debugging methodology, root cause analysis |\n";
-	content += "| ct-testing-patterns | Test-driven development workflow and patterns |\n";
-	content +=
-		"| ct-typescript-conventions | TypeScript strict mode, conventions, and TS7 compiler selection |\n";
-	content += "| ct-verification-before-completion | Evidence-based completion claims protocol |\n";
-	content +=
-		"| ct-code-style | Code structure & style: guard clauses, lookup tables, no magic values |\n";
+	for (const skill of resolved.skills) {
+		content += `| ${skill} | ${CORE_SKILLS[skill]} |\n`;
+	}
 	content += "\n## Stack Skills\n\n";
 	content += "| Skill | Stack | Description |\n";
 	content += "|-------|-------|-------------|\n";

@@ -1,0 +1,67 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { generate } from "../src/generator.ts";
+
+const SHIPPED = readdirSync(resolve(import.meta.dirname, "..", "core", "skills")).sort();
+
+let dir: string;
+beforeEach(async () => {
+	dir = await mkdtemp(join(tmpdir(), "ct-core-skills-"));
+});
+afterEach(async () => {
+	await rm(dir, { recursive: true, force: true });
+});
+
+const run = (excludeSkills?: string[]) =>
+	generate(
+		dir,
+		{ stacks: [], packageManager: "bun", ...(excludeSkills && { excludeSkills }) },
+		{ quiet: true, scaffold: false },
+	);
+
+/** The core skills named in each of the three places the generator writes them. */
+function generated() {
+	const claude = join(dir, ".claude");
+	const readme = readFileSync(join(claude, "skills", "README.md"), "utf8");
+	const rules = JSON.parse(readFileSync(join(claude, "hooks", "skill-rules.json"), "utf8"));
+	return {
+		folders: readdirSync(join(claude, "skills"))
+			.filter((name) => name.startsWith("ct-"))
+			.sort(),
+		readme: [...readme.matchAll(/^\| (ct-[\w-]+) \|/gm)].map((match) => match[1]).sort(),
+		rules: Object.keys(rules.skills).sort(),
+	};
+}
+
+const everywhere = (names: string[]) => ({ folders: names, readme: names, rules: names });
+
+test("every skill in core/skills is copied, listed and has a suggestion rule", async () => {
+	await run();
+	expect(generated()).toEqual(everywhere(SHIPPED));
+});
+
+test("excludeSkills leaves a core skill out of all three and keeps the others", async () => {
+	await run(["ct-code-style"]);
+	expect(generated()).toEqual(everywhere(SHIPPED.filter((name) => name !== "ct-code-style")));
+});
+
+test("excluding a skill removes the copy an earlier run made", async () => {
+	await run();
+	await run(["ct-code-style"]);
+	expect(generated().folders).not.toContain("ct-code-style");
+});
+
+test("two runs with excludeSkills write the same output", async () => {
+	const snapshot = () => ({
+		readme: readFileSync(join(dir, ".claude", "skills", "README.md"), "utf8"),
+		rules: readFileSync(join(dir, ".claude", "hooks", "skill-rules.json"), "utf8"),
+		folders: generated().folders,
+	});
+	await run(["ct-code-style"]);
+	const first = snapshot();
+	await run(["ct-code-style"]);
+	expect(snapshot()).toEqual(first);
+});

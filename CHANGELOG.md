@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.19.1 (2026-12-31)
+
+- fix(generator): excludeSkills leaves the skill out of .claude/, its README and the suggestion rules
+
 ## 0.19.0 (2026-12-16)
 
 The protected-branch guard now judges the checkout of the file being edited. Configs can import a types-only `claude-toolkit/config`. The `cloudflare` stack gains a Workers skill, its D1 and KV skill now covers TypeScript and Drizzle, and detection lists the binding kinds your Wrangler configs declare. Skill suggestions see more of the paths a prompt names and stay fast on very long prompts.
