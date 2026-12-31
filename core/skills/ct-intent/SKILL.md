@@ -34,8 +34,8 @@ An area is a zone of the screen, or a part without a UI such as an API or a CLI.
 2. **Place the change.** Find the area and the project file it serves. If `intent/project.md` is missing, open the interview with the project, before the change: ask who it is for and which need it answers, then which belief guides its choices. Draft that file along with the change file, and let the user decline it.
 3. **Interview.** Follow "Interview" below until every section of the change file can be filled.
 4. **Check the principles.** If the change contradicts one, show the conflict and let the user choose: adapt the change, or revise the principle in its own file.
-5. **Draft.** Show the whole file in the conversation. Remove anything about how to build it first. Below it, list in one line each only the needs, reasons, limits and exclusions you added that the user did not say. Correct the draft until the user approves it.
-6. **Write.** Check `git branch --show-current` first. On the default branch, or one listed in `git.protectedBranches` in `claude-toolkit.config.ts`, propose a new branch, because edits there may be blocked. Name it for the whole change, such as `feat/<name>`, so the design and the code can follow on it. If the file already exists, ask whether to revise it or use another name. Outside a git repository, only write the file.
+5. **Draft.** Show the whole file in the conversation. Remove anything about how to build it first. Below it, list in one line each what you added that the user did not say: a need, a reason, evidence, a measure, a limit or an exclusion. Leave out rewording and file names. Correct the draft until the user approves it.
+6. **Write.** Check `git branch --show-current` first. On the default branch, or one listed in `git.protectedBranches` in the claude-toolkit config, propose a new branch, because edits there may be blocked. Name it for the whole change, such as `feat/<name>`, so the design and the code can follow on it. If the file already exists, ask whether to revise it or use another name. Outside a git repository, only write the file.
 7. **Offer to commit.** Never commit without a yes.
 8. **Hand over.** Follow "Hand over" below, then stop.
 
@@ -109,7 +109,7 @@ Change:
 
 ```markdown
 # Intent: <change>
-Level: change. Author: <name>. Status: approved. Serves: <area or project file>
+Level: change. Author: <name>. Status: approved. Serves: <area or project file, or none>
 
 ## Need
 Who needs this, what they cannot do today, and where the need comes from.

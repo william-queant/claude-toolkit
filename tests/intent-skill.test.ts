@@ -35,6 +35,15 @@ describe("ct-intent suggestions", () => {
 		"I'd like to add offline support",
 		"Write an intent for the streak tracker",
 		"Capture this as an intent",
+		"New feature: offline mode, and make sure it is tested",
+		"I have a feature idea",
+		"Can we add a dark mode?",
+		"Add the ability to share a report with my team",
+		"Implement multi-currency support",
+		"Users should be able to filter by date",
+		"I was thinking we could let people invite guests",
+		"Change how the checkout works for returning customers",
+		"Add a leaderboard so players can compare test scores",
 	])("suggests it for: %s", (prompt) => {
 		expect(suggested(prompt)).toBe(true);
 	});
@@ -47,6 +56,15 @@ describe("ct-intent suggestions", () => {
 		"Rename this variable",
 		"What does this function do?",
 		"Create a migration for the users table",
+		"Why does the build of the app fail in CI?",
+		"How do I create a new screen in SwiftUI?",
+		"Make the app faster to start",
+		"Create a PR for this feature",
+		"Add docs for the export feature",
+		"I need to make sure the types are right",
+		"We need to add the new version of zod",
+		"What is the intent of this function?",
+		"Review the new feature branch",
 	])("stays quiet for: %s", (prompt) => {
 		expect(suggested(prompt)).toBe(false);
 	});

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.1 (2026-12-31)
+
+- fix(skills): suggest ct-intent for the ways people ask for features
+
 ## 0.20.0 (2026-12-31)
 
 - feat(skills): ct-intent captures why something should be built before how
