@@ -66,6 +66,11 @@ test("two runs with excludeSkills write the same output", async () => {
 	expect(snapshot()).toEqual(first);
 });
 
+test("an unchecked config may give excludeSkills as a string", async () => {
+	await run("ct-code-style" as unknown as string[]);
+	expect(generated()).toEqual(everywhere(SHIPPED.filter((name) => name !== "ct-code-style")));
+});
+
 test("a name in excludeSkills that is not a core skill is reported and ignored", async () => {
 	const warn = spyOn(console, "warn").mockImplementation(() => {});
 	try {

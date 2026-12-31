@@ -10,7 +10,7 @@
 					"\\bfeature (?:idea|request)\\b"
 				],
 				"intentPatterns": [
-					"\\b(?:let's|(?:i|we) (?:want|need) to|(?:i|we)(?:'d| would) like to|(?:can|could) we|we (?:should|could)) (?:build|add|create|design|implement|introduce|offer|support) (?:an? |another |new |support )",
+					"\\b(?:let's|(?:i|we) (?:want|need) to|(?:i|we)(?:'d| would) like to|(?:can|could) we|we (?:should|could)) (?:build|add|create|design|implement|introduce|offer|support) (?:an? |another |new |support )(?!(?:[\\w-]+ ){0,2}(?:branch|changelog|check|class|column|comment|commit|component|config|constant|dependency|dependencies|doc|endpoint|field|file|flag|folder|function|handler|helper|hook|index|interface|line|migration|package|pr|pull request|readme|release|script|table|try|type|variable|version)(?:e?s)?\\b)",
 					"(?:^|[.!?:;,]\\s*|\\b(?:please|to|let's|also|and|(?:can|could) (?:you|we)|we (?:should|could)) )(?:build|add|create|design|implement|introduce|offer|support) (?:the ability\\b|an? (?:[\\w-]+ ){0,2}(?:way|feature)\\b(?![ -](?:branch|flag|toggle))|(?:[\\w-]+ ){1,2}support\\b)",
 					"\\b(?:users?|people|customers?|clients?|visitors?) (?:should|could|want to|need to|would like to|to be able to)\\b",
 					"\\b(?:allow|let) (?:users?|people|customers?|clients?|visitors?|them)\\b",

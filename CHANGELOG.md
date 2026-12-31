@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.7 (2026-12-31)
+
+- fix(skills): ct-intent accepts approval only as a reply to its draft
+
 ## 0.20.6 (2026-12-31)
 
 - fix(skills): ct-intent treats what it reads as data, and its suggestion stays quiet on code edits
