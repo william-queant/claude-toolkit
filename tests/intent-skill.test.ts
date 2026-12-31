@@ -1,31 +1,32 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { generate } from "../src/generator.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const { evaluateSkill } = createRequire(import.meta.url)("../core/hooks/skill-eval.cjs");
+const { evaluate } = createRequire(import.meta.url)("../core/hooks/skill-eval.cjs");
 const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 
-const MIN_CONFIDENCE_SCORE = 3;
-const SCORING = {
-	keyword: 2,
-	keywordPattern: 3,
-	pathPattern: 4,
-	directoryMatch: 5,
-	intentPattern: 4,
-	contentPattern: 3,
-	contextPattern: 2,
-};
-
+// One matching pattern is enough to suggest the skill. The noun list after "(?!" in the
+// first intent pattern keeps plain code edits quiet.
 describe("ct-intent suggestions", () => {
-	const rule = JSON.parse(read("templates/skill-rules.base.json")).skills["ct-intent"];
-	const suggested = (prompt: string) => {
-		const match = evaluateSkill("ct-intent", rule, prompt, prompt.toLowerCase(), [], {
-			scoring: SCORING,
-		});
-		return (match?.score ?? 0) >= MIN_CONFIDENCE_SCORE;
-	};
+	let dir: string;
+	let suggested: (prompt: string) => boolean;
+
+	beforeAll(async () => {
+		dir = await mkdtemp(join(tmpdir(), "ct-intent-"));
+		await generate(dir, { stacks: [], packageManager: "bun" }, { quiet: true, scaffold: false });
+		const claude = join(dir, ".claude");
+		const rules = JSON.parse(readFileSync(join(claude, "hooks", "skill-rules.json"), "utf8"));
+		const skillsDir = join(claude, "skills");
+		suggested = (prompt) => evaluate(prompt, { rules, skillsDir }).includes("ct-intent (");
+	});
+	afterAll(async () => {
+		await rm(dir, { recursive: true, force: true });
+	});
 
 	test.each([
 		"I want to build an export feature",
@@ -49,6 +50,10 @@ describe("ct-intent suggestions", () => {
 		"It would be great if customers could track their order",
 		"Can you make it possible to archive old projects?",
 		"What if we let users export their data?",
+		"Can we allow users to schedule posts?",
+		"What about a new feature for streaks?",
+		"Please triage this feature request",
+		"Add a feature that turns a bug report into a ticket",
 	])("suggests it for: %s", (prompt) => {
 		expect(suggested(prompt)).toBe(true);
 	});
@@ -74,6 +79,13 @@ describe("ct-intent suggestions", () => {
 		"Add an endpoint for health checks",
 		"Add a few comments here",
 		"Add a null check before reading the user id",
+		"Create a feature branch",
+		"Wrap this in a feature flag",
+		"Add a feature flag check",
+		"Update the intent filter in AndroidManifest.xml",
+		"Users should not see this bug",
+		"Users should be able to read this without the typo",
+		"How do we let users export data?",
 	])("stays quiet for: %s", (prompt) => {
 		expect(suggested(prompt)).toBe(false);
 	});

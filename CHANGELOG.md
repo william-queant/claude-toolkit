@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.20.3 (2026-12-31)
+
+- fix(skills): ct-intent writes nothing before approval and never pads principles
+
 ## 0.20.2 (2026-12-31)
 
 - fix(skills): suggest ct-intent less often for plain code edits
