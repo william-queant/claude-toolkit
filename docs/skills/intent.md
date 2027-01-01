@@ -62,15 +62,23 @@ With superpowers installed, both skills answer to "build X", and Claude may star
 Before building a feature, use `ct-intent` first, instead of `superpowers:brainstorming`. Use brainstorming afterwards only if I choose it.
 ```
 
-## Applying area principles to small changes
+The line is an instruction to Claude, not enforcement. The toolkit never edits your `CLAUDE.md`.
 
-Small changes skip the interview, so they skip the principles too. If you use area files, add this to your project's `CLAUDE.md`:
+## When the files are read
 
-```markdown
-Before changing the interface of an area described in `intent/areas/`, read its file and follow its principles.
-```
+The skill ships with a rule, [`core/rules/ct-intent.md`](../../core/rules/ct-intent.md), generated as `.claude/rules/ct-intent.md`. Claude Code loads it in every session, so the principles also count when the interview does not run, for example when you start a superpowers skill yourself.
 
-Both lines are instructions to Claude, not enforcement. The toolkit never edits your `CLAUDE.md`.
+| Work | What Claude is told to read |
+|---|---|
+| Trivial: wording, styling, dependencies, a refactor, a bug whose right behaviour is obvious | Nothing |
+| Any other change to what users see or do | `intent/project.md` and the file of the area concerned, again only if their content has left the context |
+| A feature that already has a change file | That file too |
+
+Claude is also told to pass the principles that apply to its subagents, so they do not read the files again. It judges what is trivial, and reads when in doubt. Like the line above, the rule is an instruction, not enforcement.
+
+The cost stays about the same as the project ages. Project and area files hold at most 7 principles and about one page each. Change files pile up, but Claude opens one only when it covers the feature at hand. A rule that should outlive its change is proposed for the area or project file.
+
+If your `CLAUDE.md` already has a line that says to read `intent/areas/` before changing an interface, you can remove it.
 
 ## Turning it off
 
@@ -79,3 +87,5 @@ Add the skill to `excludeSkills` in `claude-toolkit.config.ts`, then run `bunx c
 ```ts
 excludeSkills: ["ct-intent"],
 ```
+
+This removes the rule too.

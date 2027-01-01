@@ -121,6 +121,18 @@ describe("ct-intent content", () => {
 		]);
 	});
 
+	test("its templates put a blank line after each heading, as markdownlint asks", () => {
+		for (const template of templates) expect(template).not.toMatch(/^#+ .+\n[^\n]/m);
+	});
+
+	test("reads only the change files that cover the same feature", () => {
+		expect(skill).toContain("Open a change file only when it covers the same feature");
+	});
+
+	test("moves a lasting rule up to the area or project file", () => {
+		expect(skill).toContain("**A lasting rule moves up.**");
+	});
+
 	test("names the three paths", () => {
 		for (const path of [
 			"intent/project.md",
@@ -156,5 +168,35 @@ describe("ct-intent content", () => {
 		const description = skill.match(/^description: (.+)$/m)?.[1];
 		expect(description).toContain("before any design, spec, plan or code");
 		expect(description).toContain("Not for bug fixes");
+	});
+});
+
+// Loaded in every session of every project, so its size is a cost everyone pays.
+describe("ct-intent rule", () => {
+	const rule = read("core/rules/ct-intent.md");
+
+	test("loads in every session: no paths filter", () => {
+		expect(rule).not.toMatch(/^---/);
+	});
+
+	test("stays short", () => {
+		expect(rule.length).toBeLessThan(1000);
+	});
+
+	test.each([
+		"If the project has an `intent/` folder",
+		"`intent/project.md`",
+		"`intent/areas/`",
+		"whichever skill or workflow is running",
+		"let the user choose",
+		"only if their content is no longer in your context",
+		"Give subagents the principles",
+		"A subagent given them does not read the files again",
+		"Skip this for a trivial change",
+		"When in doubt, read.",
+		"describe one change each: open one only when it covers the feature",
+		"never how you work",
+	])("says: %s", (text) => {
+		expect(rule).toContain(text);
 	});
 });

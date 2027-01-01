@@ -62,7 +62,7 @@ When your package manager runs it:
 ## How It Works
 
 1. Run `bunx claude-toolkit` — on the first run it creates a `claude-toolkit.config.ts` at your project root, pre-filled with the stacks it detects
-2. It generates a `.claude/` directory with skills, hooks, commands, and agents — regenerated cleanly each run, so stacks you remove leave no stale skills behind
+2. It generates a `.claude/` directory with skills, rules, hooks, commands, and agents — regenerated cleanly each run, so stacks you remove leave no stale skills behind
 3. Claude Code picks up the generated config automatically
 4. After a toolkit upgrade, the `prepare` line from Quick Start runs `claude-toolkit refresh`, which rebuilds `.claude/` only when the installed version differs from the one that generated it. Nothing else runs at install time
 
@@ -172,7 +172,7 @@ Stacks in your config that are no longer detected are reported but left unchange
 
 ### Core Skills
 
-- `ct-intent` — Why before how: a short interview before a new feature, saved as an [intent file](https://github.com/william-queant/claude-toolkit/blob/main/docs/skills/intent.md)
+- `ct-intent` — Why before how: a short interview before a new feature, saved as an [intent file](https://github.com/william-queant/claude-toolkit/blob/main/docs/skills/intent.md). Comes with a short rule in `.claude/rules/` that has Claude follow those files in later work
 - `ct-systematic-debugging` — Four-phase debugging methodology
 - `ct-testing-patterns` — TDD workflow and patterns
 - `ct-typescript-conventions` — TypeScript strict mode best practices, and preferring the TS7 native compiler where available
@@ -325,6 +325,7 @@ intent/                   # tracked — why the project and its features exist
 
 - **A new core skill, `ct-intent`, is on by default.** When you ask for something new, Claude may first ask why you need it, one question at a time, then save the answer in `intent/` once you approve the draft. Say "skip" to go straight to the work. To turn it off, add `excludeSkills: ["ct-intent"]` to your config and run `bunx claude-toolkit`.
 - **If you use [superpowers](https://github.com/obra/superpowers)**, its `brainstorming` skill answers to the same requests, and Claude may start either one. The [`ct-intent` page](https://github.com/william-queant/claude-toolkit/blob/main/docs/skills/intent.md#choosing-between-ct-intent-and-superpowers-brainstorming) has the `CLAUDE.md` line that puts `ct-intent` first.
+- **The toolkit now writes one rule, `.claude/rules/ct-intent.md`**, which Claude Code loads in every session. It tells Claude to read the intent files before changing what users see or do, and to skip them for trivial changes. Your own files in `.claude/rules/` are kept, unless one is named after a core skill (`ct-intent.md`, `ct-code-style.md`…). Excluding `ct-intent` removes the rule.
 - **`excludeSkills` now works.** Up to 0.19 the option had no effect. If your config already sets it, those skills leave `.claude/` the next time it is generated. A name that is not a core skill prints a warning and is ignored.
 
 ## Documentation

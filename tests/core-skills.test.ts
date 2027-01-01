@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { generate } from "../src/generator.ts";
@@ -64,6 +64,33 @@ test("two runs with excludeSkills write the same output", async () => {
 	const first = snapshot();
 	await run(["ct-code-style"]);
 	expect(snapshot()).toEqual(first);
+});
+
+describe("rules that ship with a core skill", () => {
+	const rulesDir = () => join(dir, ".claude", "rules");
+
+	test("each file in core/rules is named after a core skill and is copied", async () => {
+		const shippedRules = readdirSync(resolve(import.meta.dirname, "..", "core", "rules")).sort();
+		expect(shippedRules).toContain("ct-intent.md");
+		for (const file of shippedRules) expect(SHIPPED).toContain(file.replace(/\.md$/, ""));
+		await run();
+		expect(readdirSync(rulesDir()).sort()).toEqual(shippedRules);
+	});
+
+	test("excluding the skill leaves its rule out and removes an earlier copy", async () => {
+		await run();
+		await run(["ct-intent"]);
+		expect(existsSync(join(rulesDir(), "ct-intent.md"))).toBe(false);
+	});
+
+	test("the project's own rules are kept, even with a ct- name", async () => {
+		await mkdir(rulesDir(), { recursive: true });
+		const own = ["legal-pages.md", "ct-scans.md"];
+		for (const file of own) await writeFile(join(rulesDir(), file), "mine\n");
+		await run();
+		await run(["ct-intent"]);
+		for (const file of own) expect(readFileSync(join(rulesDir(), file), "utf8")).toBe("mine\n");
+	});
 });
 
 test("an unchecked config may give excludeSkills as a string", async () => {

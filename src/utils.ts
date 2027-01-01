@@ -18,6 +18,12 @@ export async function copyDir(src: string, dest: string): Promise<void> {
 	}
 }
 
+/** Copy a file, creating parent directories as needed */
+export async function copyFileEnsureDir(src: string, dest: string): Promise<void> {
+	await mkdir(dirname(dest), { recursive: true });
+	await copyFile(src, dest);
+}
+
 /** Remove a file or directory recursively. No-op if the path doesn't exist. */
 export async function removePath(path: string): Promise<void> {
 	await rm(path, { recursive: true, force: true });

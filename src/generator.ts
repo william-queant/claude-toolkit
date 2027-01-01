@@ -11,7 +11,14 @@ import {
 } from "./hook-commands.js";
 import { mergeSettings } from "./settings-merge.js";
 import type { ClaudeToolkitConfig, ResolvedConfig, StackPack } from "./types.js";
-import { copyDir, exists, readJson, removePath, writeFileEnsureDir } from "./utils.js";
+import {
+	copyDir,
+	copyFileEnsureDir,
+	exists,
+	readJson,
+	removePath,
+	writeFileEnsureDir,
+} from "./utils.js";
 
 const TOOLKIT_ROOT = resolve(import.meta.dirname, "..");
 
@@ -104,9 +111,9 @@ async function removeCtPrefixed(dir: string): Promise<void> {
  * Remove toolkit-generated artifacts from .claude/ before a rebuild, so a stack
  * removed from the config doesn't leave an orphaned skill behind.
  *
- * Scoped to what the toolkit owns: `ct-` prefixed skills/agents, the generated
- * skills index, the `ct/` command namespace, and the toolkit's own hook files.
- * `.claude/skills`, `/agents`, and `/hooks` are shared Claude Code namespaces, so
+ * Scoped to what the toolkit owns: `ct-` prefixed skills/agents, the rules named
+ * after a core skill, the generated skills index, the `ct/` command namespace, and the toolkit's own hook files.
+ * `.claude/skills`, `/agents`, `/rules` and `/hooks` are shared Claude Code namespaces, so
  * any user-authored files there — and the user files at the .claude root
  * (settings.local.json, user-team-info.json, tasks/) — are preserved.
  * (.gitignore is a single generated file, overwritten by generate. settings.json is
@@ -118,6 +125,7 @@ async function removeGenerated(claudeDir: string): Promise<void> {
 	await Promise.all([
 		removeCtPrefixed(join(claudeDir, "skills")),
 		removeCtPrefixed(join(claudeDir, "agents")),
+		...Object.keys(CORE_SKILLS).map((s) => removePath(join(claudeDir, "rules", `${s}.md`))),
 		removePath(join(claudeDir, "skills", "README.md")),
 		removePath(join(claudeDir, "commands", "ct")),
 		// Toolkit hook files (copied from core/hooks) + the generated skill-rules.json.
@@ -146,6 +154,15 @@ export async function generate(
 	// 2. Copy core skills, except those in excludeSkills
 	for (const skill of resolved.skills) {
 		await copyDir(join(TOOLKIT_ROOT, "core", "skills", skill), join(claudeDir, "skills", skill));
+	}
+
+	// 2b. Copy the rule that ships with a core skill, if it has one. Claude Code loads
+	//     .claude/rules/ in every session, so a rule works even when its skill never runs.
+	for (const skill of resolved.skills) {
+		const rulePath = join(TOOLKIT_ROOT, "core", "rules", `${skill}.md`);
+		if (exists(rulePath)) {
+			await copyFileEnsureDir(rulePath, join(claudeDir, "rules", `${skill}.md`));
+		}
 	}
 
 	// 3. Copy core commands (namespaced under ct/)
