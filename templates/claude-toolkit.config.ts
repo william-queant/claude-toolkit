@@ -25,6 +25,9 @@ export default defineConfig({
 		// 'src/components': 'my-skill',
 	},
 
+	// Core skills to leave out of .claude/, by name
+	// excludeSkills: ["ct-code-style"],
+
 	// Git workflow configuration
 	git: {
 		branchPrefix: "dev",

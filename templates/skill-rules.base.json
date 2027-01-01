@@ -1,5 +1,31 @@
 {
 	"skills": {
+		"ct-intent": {
+			"description": "Capture why something should be built before designing it",
+			"priority": 7,
+			"triggers": {
+				"keywordPatterns": [
+					"\\b(?:an?|another) (?:new )?feature\\b(?![ -](?:branch|flag|toggle)(?:e?s)?\\b)",
+					"^new feature\\b",
+					"\\bfeature (?:idea|request)\\b"
+				],
+				"intentPatterns": [
+					"\\b(?:let's|(?:i|we) (?:want|need) to|(?:i|we)(?:'d| would) like to|(?:can|could) we|we (?:should|could)) (?:build|add|create|design|implement|introduce|offer|support) (?:an? |another |new |support )(?!(?:[\\w-]+ ){0,2}(?:branch|changelog|check|class|column|comment|commit|component|config|constant|dependency|dependencies|doc|endpoint|field|file|flag|folder|function|handler|helper|hook|index|interface|line|migration|package|pr|pull request|readme|release|script|table|try|type|variable|version)(?:e?s)?\\b)",
+					"(?:^|[.!?:;,]\\s*|\\b(?:please|to|let's|also|and|(?:can|could) (?:you|we)|we (?:should|could)) )(?:build|add|create|design|implement|introduce|offer|support) (?:the ability\\b|an? (?:[\\w-]+ ){0,2}(?:way|feature)\\b(?![ -](?:branch|flag|toggle))|(?:[\\w-]+ ){1,2}support\\b)",
+					"\\b(?:users?|people|customers?|clients?|visitors?) (?:should|could|want to|need to|would like to|to be able to)\\b",
+					"\\b(?:allow|let) (?:users?|people|customers?|clients?|visitors?|them)\\b",
+					"\\b(?:i|we)(?:'d| would)? (?:want|like|love|need) (?:an? (?:[\\w-]+ ){0,3}(?:way|page|screen|view|feature|app|dashboard|button)|to (?:build|offer|let))\\b",
+					"\\b(?:change (?:how|the way)|make it possible to|(?:great|nice) if|idea for)\\b",
+					"\\b(?:write|capture|draft|update) (?:[\\w-]+ ){0,3}intent\\b(?![ -]filters?\\b)"
+				]
+			},
+			"excludePatterns": [
+				"\\bbugs?\\b(?! report)",
+				"\\btypos?\\b",
+				"\\b(?:add|create|fix|run|write)(?: [\\w-]+){0,3} tests?\\b",
+				"^(?:why|explain|where|how (?:do|does|did|to|is|are)|what (?:is|are|do|does|did))\\b"
+			]
+		},
 		"ct-systematic-debugging": {
 			"description": "Four-phase debugging with root cause analysis",
 			"priority": 9,

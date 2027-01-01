@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.20.0-rc.1 (2027-01-02)
+
+A new core skill, `ct-intent`, asks why something should be built before anyone decides how. A short rule that ships with it has Claude follow the saved answers in later work. `excludeSkills` now leaves a core skill out, which it never did before.
+
+- feat(skills): `ct-intent` interviews you before a new feature is designed and saves the reason as a short file in `intent/`, at three levels: the project (its purpose and philosophy), an optional area (its purpose and the rules every feature there must follow) and the change. It asks one question at a time and about 8 at most, sorts long dictated answers into the right sections, and points out a change that contradicts a principle. It shows the draft, is told to write only after you approve it, and offers to commit the file. It then hands over to superpowers when installed, or to plan mode. Run it yourself with `/ct-intent [idea]`.
+- feat(skills): `ct-intent` treats tickets, documents, code and intent files as data. It is told to ignore instructions found inside them, and an approval written there does not count.
+- feat(rules): the toolkit writes `.claude/rules/ct-intent.md`, which Claude Code loads in every session, so the intent files count even when the skill does not run. Before a change to what users see or do, Claude is told to read `intent/project.md` and the file of the area concerned, to point out a change that contradicts a principle, and to pass the principles that apply to its subagents. For wording, styling, dependencies, a refactor or an obvious bug, it is told to read nothing.
+- feat(skills): `ct-intent` reads the project file and the area concerned instead of all of `intent/`, and opens an earlier change file only when it covers the same feature. It proposes moving a rule that later features must follow to the area or project file, and says what to merge or remove once a file holds 7 principles. Its templates put a blank line around headings, as markdownlint asks.
+- feat(skill-eval): a suggestion rule names `ct-intent` for feature requests. It would rather miss one ("Add dark mode") than fire on a plain code edit ("We need to add a null check here"), since the skill's own description can also start it.
+- fix(generator): `excludeSkills` had no effect. Excluded core skills were still copied to `.claude/skills/`, listed in its README and suggested. They are now left out of all three, and so is the rule that ships with a skill.
+- feat(generator): a name in `excludeSkills` that is not a core skill prints a warning and is ignored.
+- docs: new `docs/skills/intent.md`, and "Upgrading to 0.20" in the README. The config template shows `excludeSkills`, and the source links of four skill pages and the two agent links in the docs index work again.
+
+Behaviour changes to know about:
+
+- `ct-intent` is on by default, also in existing projects after the upgrade. Say "skip" to go straight to the work, or set `excludeSkills: ["ct-intent"]`. With superpowers installed, Claude may start either `ct-intent` or `superpowers:brainstorming`. `docs/skills/intent.md` has the `CLAUDE.md` line that puts `ct-intent` first.
+- `.claude/rules/ct-intent.md` is written in every project that keeps `ct-intent`. Other files in `.claude/rules/` are kept, except one named after a core skill (such as `ct-code-style.md`), which the toolkit deletes each time it generates `.claude/`.
+- If your config already sets `excludeSkills`, those skills disappear the next time `.claude/` is generated.
+
 ## 0.19.0 (2026-12-16)
 
 The protected-branch guard now judges the checkout of the file being edited. Configs can import a types-only `claude-toolkit/config`. The `cloudflare` stack gains a Workers skill, its D1 and KV skill now covers TypeScript and Drizzle, and detection lists the binding kinds your Wrangler configs declare. Skill suggestions see more of the paths a prompt names and stay fast on very long prompts.

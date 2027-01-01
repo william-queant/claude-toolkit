@@ -75,7 +75,7 @@ export interface ClaudeToolkitConfig {
 	project?: ProjectInfo;
 	/** Additional custom skills to include (paths relative to project root) */
 	customSkills?: string[];
-	/** Skills to exclude from core set */
+	/** Core skills to leave out, with the rule that ships with them */
 	excludeSkills?: string[];
 	/** Whether to scaffold base configs (biome.json, tsconfig.json) on init. Default: true */
 	scaffoldConfigs?: boolean;

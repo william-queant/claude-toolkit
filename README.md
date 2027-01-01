@@ -62,7 +62,7 @@ When your package manager runs it:
 ## How It Works
 
 1. Run `bunx claude-toolkit` — on the first run it creates a `claude-toolkit.config.ts` at your project root, pre-filled with the stacks it detects
-2. It generates a `.claude/` directory with skills, hooks, commands, and agents — regenerated cleanly each run, so stacks you remove leave no stale skills behind
+2. It generates a `.claude/` directory with skills, rules, hooks, commands, and agents — regenerated cleanly each run, so stacks you remove leave no stale skills behind
 3. Claude Code picks up the generated config automatically
 4. After a toolkit upgrade, the `prepare` line from Quick Start runs `claude-toolkit refresh`, which rebuilds `.claude/` only when the installed version differs from the one that generated it. Nothing else runs at install time
 
@@ -114,7 +114,7 @@ Detected stacks:
 Created claude-toolkit.config.ts
   Scaffolded biome.json
   Scaffolded tsconfig.json
-Generated .claude/ with 4 stack(s) and 5 core skills
+Generated .claude/ with 4 stack(s) and 6 core skills
 Done.
 ```
 
@@ -138,7 +138,7 @@ Adding newly detected stacks to config:
 Updated claude-toolkit.config.ts
   Skipped biome.json (already exists)
   Skipped tsconfig.json (already exists)
-Generated .claude/ with 5 stack(s) and 5 core skills
+Generated .claude/ with 5 stack(s) and 6 core skills
 Done.
 ```
 
@@ -162,7 +162,7 @@ Stacks in your config that are no longer detected are reported but left unchange
 | `capacitor`       | Capacitor 8 runtime, Capgo OTA, channels; webview UI & native feel |
 | `esnext`          | Modern ECMAScript idioms — Temporal, iterator helpers, `using`, structuredClone |
 
-## Core Features (always included)
+## Core Features
 
 - **Skill Evaluation Engine** — Analyzes prompts and suggests relevant skills
 - **Main Branch Protection** — Blocks edits to a checkout that is on a protected branch
@@ -172,11 +172,14 @@ Stacks in your config that are no longer detected are reported but left unchange
 
 ### Core Skills
 
+- `ct-intent` — Why before how: a short interview before a new feature, saved as an [intent file](https://github.com/william-queant/claude-toolkit/blob/main/docs/skills/intent.md). Comes with a short rule in `.claude/rules/` that has Claude follow those files in later work
 - `ct-systematic-debugging` — Four-phase debugging methodology
 - `ct-testing-patterns` — TDD workflow and patterns
 - `ct-typescript-conventions` — TypeScript strict mode best practices, and preferring the TS7 native compiler where available
 - `ct-verification-before-completion` — Evidence-based completion claims
 - `ct-code-style` — Code structure & style: guard clauses, lookup tables, no magic values
+
+Leave any of them out with `excludeSkills: ["<skill name>"]` in your config.
 
 ### Core Commands
 
@@ -284,11 +287,12 @@ CLAUDE.local.md
 
 With `.claude/` gitignored, a fresh clone has no `.claude/` until something generates it, so the `prepare` line from Quick Start is **required** in this setup.
 
-Track the config file and CLAUDE.md:
+Track the config file, CLAUDE.md and the intent files, if you use `ct-intent`:
 
 ```
 claude-toolkit.config.ts  # tracked — your project's Claude config
 CLAUDE.md                 # tracked — project-specific documentation
+intent/                   # tracked — why the project and its features exist
 ```
 
 ## Upgrading from 0.16 or earlier
@@ -316,6 +320,13 @@ CLAUDE.md                 # tracked — project-specific documentation
 - **The `cloudflare` stack has a second skill**, `ct-cloudflare-workers`, and `ct-cloudflare-d1-kv` now covers TypeScript and Drizzle. Run `bunx claude-toolkit` (or let `refresh` run) to get both. Detection now also lists the binding kinds your Wrangler configs declare (see [Stack Auto-Detection](#stack-auto-detection)).
 - **Skill suggestions see more of the paths in your prompt**: `.jsonc`, `.sql`, `.html` and `.mjs`/`.cjs`/`.mts`/`.cts` files, folder paths without a file name (`migrations/`), and `directoryMappings` keys containing `*`, which now match as globs.
 - **Projects set up with 0.18 or earlier still report `esnext` as drift**: the `tsconfig.json` their first run scaffolded targets ESNext, and 0.19 never edits an existing config. Run `bunx claude-toolkit --update` once to add the stack and its `ct-esnext-idioms` skill.
+
+## Upgrading to 0.20
+
+- **A new core skill, `ct-intent`, is on by default.** When you ask for something new, Claude may first ask why you need it, one question at a time, then save the answer in `intent/` once you approve the draft. Say "skip" to go straight to the work. To turn it off, add `excludeSkills: ["ct-intent"]` to your config and run `bunx claude-toolkit`.
+- **If you use [superpowers](https://github.com/obra/superpowers)**, its `brainstorming` skill answers to the same requests, and Claude may start either one. The [`ct-intent` page](https://github.com/william-queant/claude-toolkit/blob/main/docs/skills/intent.md#choosing-between-ct-intent-and-superpowers-brainstorming) has the `CLAUDE.md` line that puts `ct-intent` first.
+- **The toolkit now writes one rule, `.claude/rules/ct-intent.md`**, which Claude Code loads in every session. It tells Claude to read the intent files before changing what users see or do, and to skip them for trivial changes. Your own files in `.claude/rules/` are kept, unless one is named after a core skill (`ct-intent.md`, `ct-code-style.md`…). Excluding `ct-intent` removes the rule.
+- **`excludeSkills` now works.** Up to 0.19 the option had no effect. If your config already sets it, those skills leave `.claude/` the next time it is generated. A name that is not a core skill prints a warning and is ignored.
 
 ## Documentation
 

@@ -50,8 +50,9 @@ bunx claude-toolkit refresh      # Regenerate only if the toolkit version change
 - **`bin/`** — CLI entry point
   - `cli.ts`: Main idempotent command (config creation, drift detection, generation) plus `refresh`, which regenerates `.claude/` only when the toolkit version changed and never writes committed files. Bare runs print the `prepare` hint until the consumer's `package.json` runs `claude-toolkit refresh`
 
-- **`core/`** — Always-included assets (generated into `.claude/`)
-  - `skills/`: Core skills (systematic-debugging, testing-patterns, typescript-conventions, verification-before-completion, code-style) — referenced by name in `generator.ts`
+- **`core/`** — Assets for every project, whatever its stacks (generated into `.claude/`)
+  - `skills/`: Core skills (intent, systematic-debugging, testing-patterns, typescript-conventions, verification-before-completion, code-style). `CORE_SKILLS` in `generator.ts` lists them: a skill missing there is not shipped, and `excludeSkills` filters that list for the copied folders, `skills/README.md` and `skill-rules.json`
+  - `rules/`: Rules that ship with a core skill, one file named after it (`ct-intent.md`), copied to `.claude/rules/` unless `excludeSkills` names the skill. Claude Code loads them in every session of every project: keep them to a few lines
   - `hooks/`: `skill-eval.cjs` (the UserPromptSubmit hook: prints one advisory line naming relevant skills), `hook-input.cjs` (fs-only helper the PostToolUse hooks and the branch guard call: `path`, `has-tool <name> [<dir> [<scope>]]`, `context`) and `skill-rules.schema.json`. The PostToolUse hook commands themselves are built by `src/hook-commands.ts` and written into `settings.json`
   - `commands/`: CLI commands under the `ct:` namespace (code-quality, pr-review, onboard, ticket, etc.)
   - `agents/`: Agent definitions (code-reviewer, github-workflow)
@@ -122,7 +123,8 @@ bunx claude-toolkit refresh      # Regenerate only if the toolkit version change
    - Document in README.md (the Available Stacks table and the stack badge row at the top) and `docs/stacks/`
 
 2. **Modifying core skills or hooks**:
-   - Edit files in `core/skills/`, `core/hooks/`, `core/commands/`, or `core/agents/`
+   - Edit files in `core/skills/`, `core/rules/`, `core/hooks/`, `core/commands/`, or `core/agents/`
+   - A new core skill also needs an entry in `CORE_SKILLS` (`src/generator.ts`), a rule in `templates/skill-rules.base.json`, a page in `docs/skills/`, and a line in `README.md` and `docs/README.md`
    - Run `bunx claude-toolkit` to regenerate `.claude/` and verify changes
    - Changes to core assets apply to all projects using the toolkit (on their next generation)
 

@@ -11,9 +11,26 @@ import {
 } from "./hook-commands.js";
 import { mergeSettings } from "./settings-merge.js";
 import type { ClaudeToolkitConfig, ResolvedConfig, StackPack } from "./types.js";
-import { copyDir, exists, readJson, removePath, writeFileEnsureDir } from "./utils.js";
+import {
+	copyDir,
+	copyFileEnsureDir,
+	exists,
+	readJson,
+	removePath,
+	writeFileEnsureDir,
+} from "./utils.js";
 
 const TOOLKIT_ROOT = resolve(import.meta.dirname, "..");
+
+/** Skills in core/skills with their skills/README.md description. A skill missing here is not shipped. */
+const CORE_SKILLS: Record<string, string> = {
+	"ct-intent": "Why before how: a short interview, saved as an intent file",
+	"ct-systematic-debugging": "Four-phase debugging methodology, root cause analysis",
+	"ct-testing-patterns": "Test-driven development workflow and patterns",
+	"ct-typescript-conventions": "TypeScript strict mode, conventions, and TS7 compiler selection",
+	"ct-verification-before-completion": "Evidence-based completion claims protocol",
+	"ct-code-style": "Code structure & style: guard clauses, lookup tables, no magic values",
+};
 
 /** File in .claude/ recording the toolkit version that last generated it. */
 const MARKER_FILE = ".toolkit-version";
@@ -68,14 +85,15 @@ async function resolveConfig(config: ClaudeToolkitConfig): Promise<ResolvedConfi
 	// anything is written: an invalid value throws an error naming its field and value.
 	assertValidHookCommands(hooks);
 
-	// Collect skill names
-	const skills = [
-		"ct-systematic-debugging",
-		"ct-testing-patterns",
-		"ct-typescript-conventions",
-		"ct-verification-before-completion",
-		"ct-code-style",
-	].filter((s) => !config.excludeSkills?.includes(s));
+	// flat() also accepts a bare string, which an unchecked config can hold.
+	const excluded = [config.excludeSkills ?? []].flat();
+	const unknown = excluded.filter((s) => !Object.hasOwn(CORE_SKILLS, s));
+	if (unknown.length > 0) {
+		console.warn(
+			`[claude-toolkit] excludeSkills ignores ${JSON.stringify(unknown)}: not core skills. Core skills: ${Object.keys(CORE_SKILLS).join(", ")}.`,
+		);
+	}
+	const skills = Object.keys(CORE_SKILLS).filter((s) => !excluded.includes(s));
 
 	return { config, skills, directoryMappings: allMappings, hooks, stacks };
 }
@@ -93,9 +111,9 @@ async function removeCtPrefixed(dir: string): Promise<void> {
  * Remove toolkit-generated artifacts from .claude/ before a rebuild, so a stack
  * removed from the config doesn't leave an orphaned skill behind.
  *
- * Scoped to what the toolkit owns: `ct-` prefixed skills/agents, the generated
- * skills index, the `ct/` command namespace, and the toolkit's own hook files.
- * `.claude/skills`, `/agents`, and `/hooks` are shared Claude Code namespaces, so
+ * Scoped to what the toolkit owns: `ct-` prefixed skills/agents, the rules named
+ * after a core skill, the generated skills index, the `ct/` command namespace, and the toolkit's own hook files.
+ * `.claude/skills`, `/agents`, `/rules` and `/hooks` are shared Claude Code namespaces, so
  * any user-authored files there — and the user files at the .claude root
  * (settings.local.json, user-team-info.json, tasks/) — are preserved.
  * (.gitignore is a single generated file, overwritten by generate. settings.json is
@@ -107,6 +125,7 @@ async function removeGenerated(claudeDir: string): Promise<void> {
 	await Promise.all([
 		removeCtPrefixed(join(claudeDir, "skills")),
 		removeCtPrefixed(join(claudeDir, "agents")),
+		...Object.keys(CORE_SKILLS).map((s) => removePath(join(claudeDir, "rules", `${s}.md`))),
 		removePath(join(claudeDir, "skills", "README.md")),
 		removePath(join(claudeDir, "commands", "ct")),
 		// Toolkit hook files (copied from core/hooks) + the generated skill-rules.json.
@@ -132,8 +151,19 @@ export async function generate(
 	// 1. Copy core hooks
 	await copyDir(join(TOOLKIT_ROOT, "core", "hooks"), join(claudeDir, "hooks"));
 
-	// 2. Copy core skills
-	await copyDir(join(TOOLKIT_ROOT, "core", "skills"), join(claudeDir, "skills"));
+	// 2. Copy core skills, except those in excludeSkills
+	for (const skill of resolved.skills) {
+		await copyDir(join(TOOLKIT_ROOT, "core", "skills", skill), join(claudeDir, "skills", skill));
+	}
+
+	// 2b. Copy the rule that ships with a core skill, if it has one. Claude Code loads
+	//     .claude/rules/ in every session, so a rule works even when its skill never runs.
+	for (const skill of resolved.skills) {
+		const rulePath = join(TOOLKIT_ROOT, "core", "rules", `${skill}.md`);
+		if (exists(rulePath)) {
+			await copyFileEnsureDir(rulePath, join(claudeDir, "rules", `${skill}.md`));
+		}
+	}
 
 	// 3. Copy core commands (namespaced under ct/)
 	await copyDir(join(TOOLKIT_ROOT, "core", "commands", "ct"), join(claudeDir, "commands", "ct"));
@@ -223,8 +253,11 @@ async function generateSkillRules(claudeDir: string, resolved: ResolvedConfig): 
 	// Load core skill rules template
 	const coreRulesPath = join(TOOLKIT_ROOT, "templates", "skill-rules.base.json");
 	const baseRules = exists(coreRulesPath)
-		? await readJson<Record<string, unknown>>(coreRulesPath)
+		? await readJson<{ skills?: Record<string, unknown> }>(coreRulesPath)
 		: {};
+	const coreRules = Object.fromEntries(
+		Object.entries(baseRules.skills ?? {}).filter(([skill]) => resolved.skills.includes(skill)),
+	);
 
 	const skillRules = {
 		$schema: "./skill-rules.schema.json",
@@ -245,7 +278,7 @@ async function generateSkillRules(claudeDir: string, resolved: ResolvedConfig): 
 		},
 		directoryMappings: resolved.directoryMappings,
 		skills: {
-			...(((baseRules as Record<string, unknown>).skills as Record<string, unknown>) ?? {}),
+			...coreRules,
 			...rules,
 		},
 	};
@@ -385,14 +418,9 @@ async function generateSkillsReadme(claudeDir: string, resolved: ResolvedConfig)
 	content += "## Core Skills\n\n";
 	content += "| Skill | Description |\n";
 	content += "|-------|-------------|\n";
-	content +=
-		"| ct-systematic-debugging | Four-phase debugging methodology, root cause analysis |\n";
-	content += "| ct-testing-patterns | Test-driven development workflow and patterns |\n";
-	content +=
-		"| ct-typescript-conventions | TypeScript strict mode, conventions, and TS7 compiler selection |\n";
-	content += "| ct-verification-before-completion | Evidence-based completion claims protocol |\n";
-	content +=
-		"| ct-code-style | Code structure & style: guard clauses, lookup tables, no magic values |\n";
+	for (const skill of resolved.skills) {
+		content += `| ${skill} | ${CORE_SKILLS[skill]} |\n`;
+	}
 	content += "\n## Stack Skills\n\n";
 	content += "| Skill | Stack | Description |\n";
 	content += "|-------|-------|-------------|\n";
