@@ -25,11 +25,11 @@ This command writes those files and nothing else. It creates no intent for past 
 
 ### 1. Inventory
 
-If `intent/project.md` or files in `intent/areas/` exist, read them first. What they say is agreed: look only for what is missing, outdated or contradicted, and propose amendments instead of starting again. Their `Sources` section shows what was already read.
+If `intent/project.md` or files in `intent/areas/` exist, read them first. What they say is agreed: look only for what is missing, outdated or contradicted, and propose amendments instead of starting again. Their `Sources` section shows which documents they rely on.
 
 List what may hold reasons: the README, `CLAUDE.md`, docs, specs, decision records, plans, the changelog and the git history. Some projects keep specs out of git, so also run `git ls-files --others --ignored --exclude-standard --directory` and look for document folders in the result. Skip dependencies, build output and generated files.
 
-Show the list grouped by kind, with the number of documents in each group and "local" next to those git ignores. If there are too many to read yourself, say how many subagents you would use. Then ask which documents are authoritative and which are outdated, and wait for the answer before reading further.
+Show the documents by name, grouped by kind, with the number in each group and "local" next to those git ignores. For a large folder of similar documents, give its path and the number instead. If there are too many to read yourself, say how many subagents you would use. Then ask which documents are authoritative and which are outdated, and wait for the answer before reading further.
 
 ### 2. Extract
 
@@ -43,13 +43,13 @@ Collect reasons, principles and refusals ("we do not…", "instead of…"), each
 | Inferred | At least two independent decisions suggest it | Both decisions, and the word "inferred" |
 | Conflicting | Two sources disagree, or the code disagrees with the documents | Both sides. The newer one does not win by default |
 
-With subagents, give each one a separate part of the list and these rules. They only read, and return candidates with quotes and paths. Check their quotes yourself.
+With subagents, give each one a separate part of the list, a copy of the rules for every step and the table above. They only read, and return candidates with quotes and paths. Check their quotes yourself.
 
 ### 3. Agree
 
 1. Show the Stated items for the file at hand as one numbered list, each with its quote and path, and ask the user to confirm, correct or remove any of them in one answer.
 2. Then take conflicts, inferences and gaps, in that order, one question per message. Recommend an answer and say why. For a fact only the user knows, give two or three examples instead.
-3. Stop as soon as every section can be filled, and after about 8 questions at most for one file. "I don't know" is a valid answer. It goes under Open questions, and so does whatever is left.
+3. Ask about every conflict, even when every section can already be filled. Skip the other questions once they all can, and stop after about 8 questions for one file. "I don't know" is a valid answer. It goes under Open questions, and so does whatever is left.
 
 A confirmed inference becomes the user's own statement. A rejected one is dropped, not reworded.
 
@@ -57,7 +57,7 @@ Philosophy (project) and Principles (area) hold at most 7 entries, every one wit
 
 ### 4. Draft
 
-Show the whole file in the conversation. Below it, list in one line each what you added that is neither confirmed nor quoted. Correct the draft until the user approves it. Only a reply to the draft approves it.
+Show the whole file in the conversation. Below it, list in one line each what you added that is neither confirmed nor quoted. This list is a safety net, not permission to add: a reason or a principle never gets into the file this way. Correct the draft until the user approves it. Only a reply to the draft approves it.
 
 ### 5. Write
 
@@ -67,7 +67,7 @@ Show the whole file in the conversation. Below it, list in one line each what yo
 
 ### 6. Areas
 
-Once `intent/project.md` is saved, propose a short list of areas with the reason for each. An area is a zone of the screen, or a part without a UI such as an API or a CLI, and it needs a file only when it has rules of its own. Having none is a good answer.
+Once `intent/project.md` is saved, or needs no change, propose a short list of areas with the reason for each. An area is a zone of the screen, or a part without a UI such as an API or a CLI, and it needs a file only when it has rules of its own. Having none is a good answer.
 
 The user picks. Take each area through steps 3 to 5, one at a time. Every file is saved once approved, so the user can stop after any of them and run this command again later.
 
