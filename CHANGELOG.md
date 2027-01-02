@@ -1,8 +1,13 @@
 # Changelog
 
-## 0.21.0 (2027-01-02)
+## 0.21.0-rc.0 (2027-01-03)
 
-- feat(commands): /ct:intent-recover recovers the intent of an existing project
+A new command, `/ct:intent-recover`, recovers the intent of an existing project from its documents.
+
+- feat(commands): `/ct:intent-recover` lists a project's specs, decision records, plans and history, including documents git ignores, and asks which ones count before reading them. It collects reasons and principles with an exact quote and its source, separates what a document states from what is inferred or contradictory, and agrees on them with you. It is told to write `intent/project.md`, then the area files you pick, only after you approve each one. Only you can start it, and it works when `ct-intent` is excluded.
+- feat(skills): `ct-intent` mentions the command when a project has many specs or decision records and no `intent/project.md`.
+- fix(skills): `ct-intent` is told to commit the intent files by path, so files you had already staged stay out of that commit.
+- docs: new `docs/commands/intent-recover.md`.
 
 ## 0.20.0 (2027-01-02)
 
