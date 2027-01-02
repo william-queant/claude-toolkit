@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.0 (2027-01-02)
+
+- feat(commands): /ct:intent-recover recovers the intent of an existing project
+
 ## 0.20.0 (2027-01-02)
 
 A new core skill, `ct-intent`, asks why something should be built before anyone decides how. A short rule that ships with it has Claude follow the saved answers in later work. `excludeSkills` now leaves a core skill out, which it never did before.
