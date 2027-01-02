@@ -30,6 +30,7 @@ Slash commands available in Claude Code sessions.
 | [/ct:pr-summary](commands/pr-summary.md)     | Generate a structured PR summary from branch diff and commits              |
 | [/ct:onboard](commands/onboard.md)           | Systematically explore and understand a codebase area                      |
 | [/ct:ticket](commands/ticket.md)             | Work end-to-end on a ticket: understand, explore, plan, implement, deliver |
+| [/ct:intent-recover](commands/intent-recover.md) | Recover the intent files of an existing project from its documents        |
 | [/ct:proto-check](commands/proto-check.md)   | Validate protobuf definitions, lint, breaking changes, and code generation |
 
 ## Agents

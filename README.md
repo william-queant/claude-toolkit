@@ -188,6 +188,7 @@ Leave any of them out with `excludeSkills: ["<skill name>"]` in your config.
 - `/ct:pr-summary` — Generate PR summary from branch
 - `/ct:onboard` — Onboard yourself to a codebase area
 - `/ct:ticket` — Work end-to-end on a ticket
+- `/ct:intent-recover` — Recover the [intent files](https://github.com/william-queant/claude-toolkit/blob/main/docs/commands/intent-recover.md) of an existing project from its documents
 - `/ct:proto-check` — Validate protobuf definitions
 
 ### Core Agents

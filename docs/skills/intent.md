@@ -7,7 +7,7 @@
 
 ## Overview
 
-Specs and plans record what to build and how. `ct-intent` records the reason: who needs it, what they cannot do today, and which principles the result must respect. Claude interviews you, one question at a time and about 8 at most, then writes an intent file that you approve. If `intent/project.md` does not exist yet, it starts with a few questions about the project and drafts that file too. You can decline it.
+Specs and plans record what to build and how. `ct-intent` records the reason: who needs it, what they cannot do today, and which principles the result must respect. Claude interviews you, one question at a time and about 8 at most, then writes an intent file that you approve. If `intent/project.md` does not exist yet, it starts with a few questions about the project and drafts that file too. You can decline it. For a project that already has many specs or decision records, [`/ct:intent-recover`](../commands/intent-recover.md) recovers that file from them.
 
 Claude may start it when you ask for something new or for a change in what a feature does for its users. You can also run it yourself:
 
