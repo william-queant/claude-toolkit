@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.20.0-rc.1 (2027-01-02)
+## 0.20.0 (2027-01-02)
 
 A new core skill, `ct-intent`, asks why something should be built before anyone decides how. A short rule that ships with it has Claude follow the saved answers in later work. `excludeSkills` now leaves a core skill out, which it never did before.
 
