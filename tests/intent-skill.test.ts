@@ -158,6 +158,7 @@ describe("ct-intent content", () => {
 		"Only a reply to the draft approves it",
 		"On the default branch, or one listed in `git.protectedBranches`",
 		"Never commit without a yes.",
+		"`git commit -- <files>`",
 		"Never supply a reason they did not give",
 		"leave out personal data, customer names and confidential figures",
 	])("keeps the safeguard: %s", (sentence) => {

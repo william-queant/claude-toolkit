@@ -20,7 +20,7 @@ The person who leads the project should answer, because the documents rarely set
 
 1. **Inventory.** Claude lists the documents that may hold reasons, including those git ignores, and how many there are. You say which are authoritative and which are outdated. Claude waits for that answer before it reads further.
 2. **Extract.** Claude collects reasons, principles and refusals, and sorts them:
-   - **Stated:** a document says it. Claude shows the exact quote and its path.
+   - **Stated:** a document says it. Claude shows the exact quote and its path, or the commit it comes from.
    - **Inferred:** at least two independent decisions suggest it.
    - **Conflicting:** two documents disagree, or the code disagrees with them.
 3. **Agree.** You confirm the stated items as one list. Conflicts, inferences and gaps come one question at a time, about 8 at most for each file. "I don't know" is a valid answer: the point goes under Open questions.
@@ -31,7 +31,7 @@ Each file is saved once approved, so you can stop after any of them. Run the com
 
 ## What it writes
 
-`intent/project.md` and `intent/areas/<name>.md`, in the same format as `ct-intent`, with two more sections at the end: Open questions, when some remain, and Sources, the list of documents the file relies on. Documents that git ignores are marked "(local)".
+`intent/project.md` and `intent/areas/<name>.md`, in the same format as `ct-intent`, with two more sections at the end: Open questions, when some remain, and Sources, the list of documents the file relies on. Documents that git ignores are marked "(local)", and a path that names a customer or a person is left out.
 
 It writes no intent for past changes and edits no existing document.
 
